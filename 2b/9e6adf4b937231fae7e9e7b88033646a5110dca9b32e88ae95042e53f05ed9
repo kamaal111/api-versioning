@@ -1,0 +1,19 @@
+oxfmt.config.ts
+  s_53e2532c78e823::t_f1fe637df47b04 6-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2b9e6adf4b937231fae7e9e7b88033646a5110dca9b32e88ae95042e53f05ed9",
+  "prompts": {},
+  "sessions": {
+    "s_53e2532c78e823": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3c7-415d-7391-8e32-e2766855aa56",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Kamaal Farah <kamaal.f1@gmail.com>"
+    }
+  }
+}
