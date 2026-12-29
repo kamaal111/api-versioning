@@ -9,8 +9,30 @@ interface Env<V> {
   Variables: { apiVersion: V };
 }
 
+/**
+ * Type the Hono context variable `apiVersion` as an active entry from the registry.
+ *
+ * @example
+ * ```ts
+ * const app = new Hono<VersionEnv<typeof versions>>();
+ * app.use(versioning(versions));
+ * app.get('/version', c => c.json(c.get('apiVersion')));
+ * ```
+ */
 export type VersionEnv<R extends { versions: readonly Version[] }> = Env<Active<R['versions'][number]>>;
 
+/**
+ * Select the request's API version for a dynamic model schema.
+ *
+ * @param c - Hono context after `versioning` has resolved the request.
+ * @returns Standard Schema options containing the active version ID.
+ *
+ * @example
+ * ```ts
+ * const input = await c.req.json();
+ * const result = await user.request['~standard'].validate(input, validationOptions(c));
+ * ```
+ */
 export function validationOptions<E extends Env<Version>>(c: Context<E>) {
   return { libraryOptions: { apiVersion: c.get('apiVersion').id } };
 }
@@ -24,9 +46,13 @@ interface Missing {
 }
 
 interface VersionOptions<R extends boolean> {
+  /** Request header to read. Defaults to `X-API-Version`. */
   header?: string;
+  /** Serve GET /versions under the base path without requiring a version. Defaults to true. */
   discovery?: boolean;
+  /** Reject missing headers instead of using the registry default. Defaults to false. */
   requireVersion?: R;
+  /** Use true for HTTP 400 (default), a callback for a custom response, or false to fall back to the default version. Missing required headers still fail. */
   failOnInvalidVersion?:
     | boolean
     | {
@@ -34,6 +60,21 @@ interface VersionOptions<R extends boolean> {
       }['handle'];
 }
 
+/**
+ * Resolve the API version before running downstream Hono handlers.
+ *
+ * @param registry - Registry created by `defineVersions`.
+ * @param options - Header, discovery and failure handling settings.
+ * @returns Middleware that sets `c.get('apiVersion')` to the active entry or responds directly.
+ * Invalid versions produce an HTTP 400 response by default.
+ *
+ * @example
+ * ```ts
+ * const app = new Hono<VersionEnv<typeof versions>>();
+ * app.use(versioning(versions, { requireVersion: true }));
+ * app.get('/current', c => c.json({ id: c.get('apiVersion').id }));
+ * ```
+ */
 export function versioning<const H extends readonly Version[], R extends boolean = false>(
   registry: Registry<H>,
   options?: VersionOptions<R>,
