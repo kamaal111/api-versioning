@@ -184,6 +184,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@standard-schema/spec':
+        specifier: ^1.1.0
+        version: 1.1.0
     devDependencies:
       '@kamaal111/kamaal-quality-config':
         specifier: ^0.15.0
@@ -191,9 +195,6 @@ importers:
       '@kamaalio/hono-standard-openapi':
         specifier: ^0.3.0
         version: 0.3.0(@standard-schema/spec@1.1.0)(hono@5.0.6)
-      '@standard-schema/spec':
-        specifier: ^1.1.0
-        version: 1.1.0
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
