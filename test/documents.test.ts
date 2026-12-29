@@ -3,6 +3,7 @@ import { versioning } from '@kamaalio/api-versioning/hono';
 import { apiVersioning } from '@kamaalio/api-versioning/openapi';
 import { StandardOpenAPIHono } from '@kamaalio/hono-standard-openapi';
 import { Hono } from 'hono';
+import { load } from 'js-yaml';
 import { z } from 'zod';
 
 const versions = defineVersions({ versions: [{ id: 1 }, { id: 2, retired: true }, { id: 3 }], default: 1 });
@@ -108,4 +109,38 @@ test('keeps earlier matching routes behind negotiation', async () => {
   app.get('/spec.json', c => c.text('protected'));
   plugin.doc(app, '/spec', config);
   expect((await app.request('/spec.json')).status).toBe(400);
+});
+
+test('binds per-version publishers and exempts only their handlers', async () => {
+  const { plugin, app } = fixture(false);
+
+  const docs = plugin.documents(app, config, { formatVersion: id => id + '.0.0', formats: ['json', 'yaml'] });
+
+  docs.mount(app, '/docs', { aliases: ['/spec'] });
+  expect(await (await app.request('/spec.json')).text()).toBe(await docs.render('json'));
+  expect(await (await app.request('/docs/v1.json')).text()).toBe(await docs.render('json', { version: 1 }));
+  expect(JSON.parse(await docs.render('json'))).toMatchObject({ info: { version: '3.0.0' } });
+  expect((await app.request('/docs/v2.json')).status).toBe(404);
+  const yaml = await app.request('/docs/v1.yaml');
+  expect(yaml.headers.get('content-type')).toBe('application/yaml');
+  const rendered = await docs.render('yaml', { version: 1 });
+  expect(await yaml.text()).toBe(rendered);
+  expect(load(rendered)).toEqual(JSON.parse(await docs.render('json', { version: 1 })));
+  expect(load(rendered)).toMatchObject({ info: { version: '1.0.0' } });
+  expect((await app.request('/docs/v2.yaml')).status).toBe(404);
+
+  const fallback = new Hono();
+  plugin.documents(app, config).mount(fallback, '/docs');
+  expect((await fallback.request('/docs/v2.json')).status).toBe(404);
+});
+
+test('excludes exact public paths while keeping neighboring requests protected', async () => {
+  const plugin = apiVersioning(versions, { requireVersion: true, exclude: ['/keys'] });
+  const app = new StandardOpenAPIHono({ plugins: [plugin] });
+  app.get('/keys', c => c.json(c.get('apiVersion')));
+  app.get('/keys/private', c => c.text('private'));
+  const res = await app.request('/keys', { headers: { 'X-API-Version': '3' } });
+  expect(await res.json()).toMatchObject({ id: 1 });
+  expect(res.headers.has('X-API-Version')).toBe(false);
+  expect((await app.request('/keys/private')).status).toBe(400);
 });

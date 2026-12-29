@@ -24,7 +24,28 @@ interface Format {
   serialize: (document: Document) => string;
 }
 
+type Publish = StandardOpenAPIHono['documents'];
+
+type Publishing = Omit<NonNullable<Parameters<Publish>[1]>, 'generatorOptions'>;
+
+type Publisher = ReturnType<Publish>;
+
+type Extension = Parameters<Publisher['render']>[0];
+
+type Aliases = NonNullable<Parameters<Publisher['mount']>[2]>;
+
 export interface Documents<I extends number> {
+  /** Bind a publishing router and shared settings for HTTP and static documents. */
+  documents(
+    source: Pick<StandardOpenAPIHono, 'documents'>,
+    config: Metadata,
+    options?: Options<I> & Publishing,
+  ): {
+    /** Serialize the latest or a selected active contract. */
+    render(format: Extension, selection?: { version?: I }): Promise<string>;
+    /** Serve active versions and latest aliases without negotiating request headers. */
+    mount<E extends Env>(app: Pick<Hono<E>, 'get'>, path: string, options?: Aliases): void;
+  };
   /** Generate the latest active contract or select an active ID with `{ version: 1 }`. */
   getDocument(app: Source, config: Metadata, options?: Options<I> & { version?: I }): Document;
   /** Generate each active contract in registry order, keyed by version ID. */
@@ -58,7 +79,12 @@ export function documents<H extends readonly Version[]>(
   const ids = registry.activeVersions.map((entry): Id => entry.id);
   const latest = ids.at(-1);
 
-  function getDocument(app: Source, config: Metadata, options?: Options<Id> & { version?: Id }): Document {
+  const routes = registry.versions.map(entry => ({
+    suffix: '/v' + entry.id,
+    id: ids.find(value => value === entry.id),
+  }));
+
+  function contract(config: Metadata, options?: Options<Id> & { version?: Id }) {
     const id = options?.version ?? latest;
 
     if (id === undefined || !ids.includes(id)) {
@@ -67,10 +93,63 @@ export function documents<H extends readonly Version[]>(
 
     const version = options?.formatVersion?.(id) ?? String(id);
 
-    return app.getOpenAPIDocument({ ...config, info: { ...config.info, version } }, registry.schemaOptions(id));
+    return { metadata: { ...config, info: { ...config.info, version } }, generatorOptions: registry.schemaOptions(id) };
+  }
+
+  function getDocument(app: Source, config: Metadata, options?: Options<Id> & { version?: Id }): Document {
+    const { metadata, generatorOptions } = contract(config, options);
+
+    return app.getOpenAPIDocument(metadata, generatorOptions);
+  }
+
+  function register<E extends Env>(app: Pick<Hono<E>, 'get'>, path: string, handler: Handler) {
+    handlers.add(handler);
+    app.get(path, handler);
+  }
+
+  function notFound(): Handler {
+    return c => c.notFound();
   }
 
   return {
+    documents(source, config, options) {
+      function publisher(version?: Id) {
+        const { metadata, generatorOptions } = contract(config, { ...options, version });
+
+        return source.documents(metadata, {
+          formats: options?.formats,
+          schemaMetadata: options?.schemaMetadata,
+          generatorOptions,
+        });
+      }
+
+      return {
+        render(format, selection) {
+          return publisher(selection?.version).render(format);
+        },
+        mount(app, path, aliases) {
+          const mount = (prefix: string, version?: Id, settings?: Aliases) => {
+            for (const handler of publisher(version).mount(app, prefix, settings)) {
+              handlers.add(handler);
+            }
+          };
+
+          mount(path, latest, aliases);
+
+          for (const { suffix, id } of routes) {
+            const prefix = path + suffix;
+
+            if (id === undefined) {
+              for (const format of options?.formats ?? ['json']) {
+                register(app, prefix + '.' + format, notFound());
+              }
+            } else {
+              mount(prefix, id);
+            }
+          }
+        },
+      };
+    },
     getDocument,
     getDocuments(app, config, options) {
       return new Map(ids.map(version => [version, getDocument(app, config, { ...options, version })]));
@@ -98,14 +177,10 @@ export function documents<H extends readonly Version[]>(
         };
 
         const current = serve(latest);
-        handlers.add(current);
-        app.get(path + '.' + extension, current);
+        register(app, path + '.' + extension, current);
 
-        for (const entry of registry.versions) {
-          const id = ids.find(value => value === entry.id);
-          const handler: Handler = id === undefined ? c => c.notFound() : serve(id);
-          handlers.add(handler);
-          app.get(path + '/v' + entry.id + '.' + extension, handler);
+        for (const { suffix, id } of routes) {
+          register(app, path + suffix + '.' + extension, id === undefined ? notFound() : serve(id));
         }
       }
     },
