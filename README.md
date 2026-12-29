@@ -96,9 +96,13 @@ Hooks run only on response validation failures. They can return a response synch
 
 ## Hono Standard OpenAPI
 
-Install Hono and [Hono Standard OpenAPI](https://github.com/kamaal111/hono-standard-openapi) with `pnpm add hono @kamaalio/hono-standard-openapi`. Reuse `versions` and `user` from the [quick start](#quick-start).
+[Hono Standard OpenAPI](https://github.com/kamaal111/hono-standard-openapi) is an optional peer dependency. Only the `/openapi` plugin needs it.
 
-Register the plugin once on the parent router with Hono Standard OpenAPI 0.4 or later. It selects request and response schemas for mounted routes and sets `X-API-Version` and `Vary`. Set `responseHeader` or `vary` to `false` to disable either header.
+```sh
+pnpm add hono@^5 @kamaalio/hono-standard-openapi@^0.4.0
+```
+
+Reuse `versions` and `user` from the [quick start](#quick-start) and register the plugin once on the parent router. It selects request and response schemas for mounted routes and sets `X-API-Version` and `Vary`. Set `responseHeader` or `vary` to `false` to disable either header.
 
 ```ts
 import { apiVersioning } from '@kamaalio/api-versioning/openapi';
