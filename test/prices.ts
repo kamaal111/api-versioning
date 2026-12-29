@@ -1,5 +1,5 @@
 import { change, defineModel, defineVersions, type InferActiveVersion } from '@kamaalio/api-versioning';
-import { versioning, validationOptions, type VersionEnv } from '@kamaalio/api-versioning/hono';
+import { versionedResponse, versioning, validationOptions, type VersionEnv } from '@kamaalio/api-versioning/hono';
 import { createRoute, StandardOpenAPIHono } from '@kamaalio/hono-standard-openapi';
 import { z } from 'zod';
 
@@ -43,6 +43,7 @@ export function prices(observe: Observe) {
 
   const route = createRoute({
     method: 'post',
+    middleware: versionedResponse(price.response),
     path: '/prices',
     request: { body: { required: true, content: { 'application/json': { schema: price.request } } } },
     responses: {
@@ -53,17 +54,11 @@ export function prices(observe: Observe) {
     },
   });
 
-  app.openapi(route, async c => {
+  app.openapi(route, c => {
     const input = c.req.valid('json');
     observe(input);
-    // Convert the validated model back to the shape requested by this client.
-    const result = await price.serialize(c.get('apiVersion').id, input);
 
-    if (result.issues) {
-      throw result.issues;
-    }
-
-    return c.json(result.value, 200);
+    return c.json(input, 200);
   });
 
   const page = createRoute({
