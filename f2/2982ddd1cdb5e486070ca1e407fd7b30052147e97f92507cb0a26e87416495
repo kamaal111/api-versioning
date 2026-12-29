@@ -1,0 +1,23 @@
+.release-please-manifest.json
+  s_53e2532c78e823::t_db920b3c1c9cdc 1
+CHANGELOG.md
+  s_53e2532c78e823::t_f773c2d781b11a 1-8
+package.json
+  s_53e2532c78e823::t_a70e1a92c2ff75 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f22982ddd1cdb5e486070ca1e407fd7b30052147e97f92507cb0a26e87416495",
+  "prompts": {},
+  "sessions": {
+    "s_53e2532c78e823": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3c7-415d-7391-8e32-e2766855aa56",
+        "model": "unknown"
+      },
+      "human_author": "Kamaal Farah <kamaal.f1@gmail.com>"
+    }
+  }
+}
