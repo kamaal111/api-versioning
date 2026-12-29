@@ -214,10 +214,11 @@ test('infers metadata and historical fields', async () => {
   expectTypeOf(output.value).toExtend<{ price: number }>();
 });
 
+const amountSchema = z.strictObject({ amount: z.number() });
+const addAmount = { add: { field: 'amount', requestDefault: 0 } } as const;
+
 export async function rejectedTypes() {
-  const schema = z.strictObject({ amount: z.number() });
-  // @ts-expect-error The initial version cannot introduce a change.
-  defineModel({ versions, schema, changes: { 1: { add: { field: 'amount', requestDefault: 0 } } } });
+  const schema = amountSchema;
   defineVersions({ versions: [{ id: 19 }, { id: 20 }] });
   // @ts-expect-error Versions must increase.
   defineVersions({ versions: [{ id: 12 }, { id: 11 }] });
@@ -228,8 +229,6 @@ export async function rejectedTypes() {
   const model = defineModel({ versions: limited, schema, changes: {} });
   // @ts-expect-error Retired versions are only available through historical schemas.
   await model.serialize(1, { amount: 3 });
-  // @ts-expect-error unknown version
-  defineModel({ versions, schema, changes: { 4: { add: { field: 'amount', requestDefault: 0 } } } });
   // @ts-expect-error unknown rename target
   defineModel({ versions, schema, changes: { 2: { rename: { from: 'price', to: 'amunt' } } } });
   // @ts-expect-error invalid default
@@ -407,4 +406,99 @@ test('passes missing to a callback only when required', async () => {
     .get('/', c => c.text('ok'));
 
   expect(await (await app.request('/')).json()).toEqual({ reason: Failure.missing });
+});
+
+test('rejects changes outside the registered successors', () => {
+  // @ts-expect-error The initial version has no predecessor.
+  expect(() => defineModel({ versions, schema: amountSchema, changes: { 1: addAmount } })).toThrow(
+    'Changes must introduce a registered successor version',
+  );
+  // @ts-expect-error Version 4 is unregistered.
+  expect(() => defineModel({ versions, schema: amountSchema, changes: { 4: addAmount } })).toThrow(
+    'Changes must introduce a registered successor version',
+  );
+});
+
+test('rejects an unknown model version', () => {
+  // @ts-expect-error JavaScript callers can supply an unregistered ID.
+  expect(() => price.schemaFor(4)).toThrow('Unknown model version');
+});
+
+test('requires both directions of a custom change', () => {
+  const schema = z.string();
+  // @ts-expect-error A custom change cannot omit the downgrade mapping.
+  const incomplete = change<typeof schema, string>({ previousSchema: schema, upgrade: value => value });
+  expect(() => defineModel({ versions, schema, changes: { 2: incomplete } })).toThrow(
+    'Supply prior schema and both mappings',
+  );
+});
+
+test.each([z.object({ amount: z.number() }), z.strictObject({ amount: z.number().positive() })])(
+  'requires an explicit previous schema for unsupported object or field constraints',
+  schema => {
+    const changes = { 2: { rename: { from: 'price', to: 'amount' } } } as const;
+    expect(() => defineModel({ versions, schema, changes })).toThrow('Supply previousSchema');
+  },
+);
+
+test('rejects non-finite numeric defaults', () => {
+  const changes = { 2: { add: { field: 'amount', requestDefault: Infinity } } } as const;
+  expect(() => defineModel({ versions, schema: amountSchema, changes })).toThrow('Invalid field or request default');
+});
+
+test.each([true, false])('applies numeric and boolean defaults including %s', async active => {
+  const model = defineModel({
+    versions,
+    schema: z.strictObject({ amount: z.number(), active: z.boolean() }),
+    changes: {
+      2: addAmount,
+      3: { add: { field: 'active', requestDefault: active } },
+    },
+  });
+
+  expect(await model.parse(1, {})).toEqual({ value: { amount: 0, active } });
+});
+
+test('rejects non-object requests before renaming fields', async () => {
+  expect(await price.parse(1, null)).toEqual({ issues: [{ message: 'Expected object' }] });
+});
+
+test('reports the original field when a rename source is missing', async () => {
+  expect(await price.parse(1, {})).toEqual({ issues: [{ path: ['price'], message: 'Missing field' }] });
+});
+
+test('preserves validation issues without a field path across renames', async () => {
+  const model = defineModel({
+    versions,
+    schema: {
+      '~standard': {
+        ...amountSchema['~standard'],
+        validate: () => ({ issues: [{ message: 'Invalid total' }] }),
+      },
+    },
+    changes: { 2: { rename: { from: 'price', to: 'amount' } } },
+  });
+
+  expect(await model.parse(1, { price: 12 })).toEqual({ issues: [{ message: 'Invalid total' }] });
+});
+
+const legacyPrice = defineModel({
+  versions,
+  schema: z.strictObject({ amount: z.number(), currency: z.string() }),
+  changes: {
+    2: change({
+      previousSchema: z.number(),
+      upgrade: amount => ({ amount }),
+      downgrade: current => current.amount,
+    }),
+    3: { add: { field: 'currency', requestDefault: 'EUR' } },
+  },
+});
+
+test('applies simple downgrades before custom response mappings', async () => {
+  expect(await legacyPrice.serialize(1, { amount: 12, currency: 'EUR' })).toEqual({ value: 12 });
+});
+
+test('rejects non-object responses before a chained downgrade', () => {
+  expect(() => legacyPrice.responseSchema(1)['~standard'].validate(null)).toThrow('Expected object');
 });
