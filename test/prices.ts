@@ -1,5 +1,5 @@
 import { change, defineModel, defineVersions, type InferActiveVersion } from '@kamaalio/api-versioning';
-import { versionedResponse, versioning, validationOptions, type VersionEnv } from '@kamaalio/api-versioning/hono';
+import { apiVersioning } from '@kamaalio/api-versioning/openapi';
 import { createRoute, StandardOpenAPIHono } from '@kamaalio/hono-standard-openapi';
 import { z } from 'zod';
 
@@ -29,8 +29,8 @@ type Version = InferActiveVersion<typeof versions>;
 type Observe = (value: z.output<typeof schema>) => void;
 
 export function prices(observe: Observe) {
-  const app = new StandardOpenAPIHono<VersionEnv<typeof versions>>({
-    validationOptions,
+  const app = new StandardOpenAPIHono({
+    plugins: [apiVersioning(versions)],
     defaultHook: (result, c) => {
       if (!result.success) {
         return c.json({ issues: result.error }, 422);
@@ -38,12 +38,8 @@ export function prices(observe: Observe) {
     },
   });
 
-  // Resolve the version before OpenAPI validates the body so both use the same contract.
-  app.use(versioning(versions));
-
   const route = createRoute({
     method: 'post',
-    middleware: versionedResponse(price.response),
     path: '/prices',
     request: { body: { required: true, content: { 'application/json': { schema: price.request } } } },
     responses: {

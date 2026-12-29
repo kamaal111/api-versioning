@@ -193,8 +193,8 @@ importers:
         specifier: ^0.15.0
         version: 0.15.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)
       '@kamaalio/hono-standard-openapi':
-        specifier: ^0.3.0
-        version: 0.3.0(@standard-schema/spec@1.1.0)(hono@5.0.6)
+        specifier: ^0.4.0
+        version: 0.4.0(@standard-schema/spec@1.1.0)(hono@5.0.6)
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -349,8 +349,8 @@ packages:
   '@kamaal111/oxlint-plugin-anti-slop@0.0.5':
     resolution: {integrity: sha512-IRBiDRvXQilyF2rUe4YcSqwhVyOuf0/7H8cpJzyumogcUXu9bU2lENIToHpahnQBtZBkF/PcKOvJaKAwEiAjvg==}
 
-  '@kamaalio/hono-standard-openapi@0.3.0':
-    resolution: {integrity: sha512-tQWxyfLNjfMhNXPbpyua5lKtAlgwZH0b92/3SYq+w4+C4lq/K4KBdStZRqxscfHF1zTta033ZeOrQrWnVzBEjA==}
+  '@kamaalio/hono-standard-openapi@0.4.0':
+    resolution: {integrity: sha512-aISvVC/yCTBCkaoiu6yyRqPwpFFWrWsKTWaEUnvieQ4m0gU5VpGWECjonqBzo/QwiG9AyYxyUecw51wXq5RLpg==}
     peerDependencies:
       hono: ^4.11.2 || ^5.0.0
 
@@ -2161,7 +2161,7 @@ snapshots:
     dependencies:
       '@oxlint/plugins': 1.78.0
 
-  '@kamaalio/hono-standard-openapi@0.3.0(@standard-schema/spec@1.1.0)(hono@5.0.6)':
+  '@kamaalio/hono-standard-openapi@0.4.0(@standard-schema/spec@1.1.0)(hono@5.0.6)':
     dependencies:
       '@hono/standard-validator': 0.4.3(@standard-schema/spec@1.1.0)(hono@5.0.6)
       hono: 5.0.6

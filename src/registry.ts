@@ -1,36 +1,9 @@
+import { Failure, invalid } from './failure.ts';
+import { modelFactory } from './model.ts';
+
 export interface Version {
   readonly id: number;
   readonly retired?: boolean;
-}
-
-/**
- * Failure kinds for version resolution, middleware, configuration and schema conversion.
- *
- * @example
- * ```ts
- * const result = versions.resolve('01');
- * if (result.kind === Failure.malformed) {
- *   // Ask the client for a positive decimal ID without leading zeros.
- * }
- * ```
- */
-export const Failure = {
-  /** Invalid registry, model or schema selection. */
-  configuration: 'configuration',
-  /** A required version header was absent. */
-  missing: 'missing',
-  /** The header was not a canonical positive safe integer. */
-  malformed: 'malformed',
-  /** The requested version is no longer active. */
-  retired: 'retired',
-  /** The ID is valid but unregistered. */
-  unknown: 'unknown',
-  /** The schema cannot supply the requested JSON Schema. */
-  documentation: 'documentation',
-} as const;
-
-export function invalid(message: string): never {
-  throw { kind: Failure.configuration, message };
 }
 
 export type Active<V> = Exclude<V, { retired: true }>;
@@ -113,7 +86,31 @@ function activeVersion<V extends Version>(item: V): item is Active<V> {
 export function defineVersions<const H extends readonly Version[]>(options: {
   versions: H & NoInfer<Ordered<H>> & ([Active<H[number]>] extends [never] ? never : unknown);
   default?: NoInfer<Active<H[number]>['id']>;
-}) {
+}): ReturnType<typeof registry<H>> & {
+  /**
+   * Define a model for this registry.
+   *
+   * @param schema - Standard Schema for the newest version.
+   * @param changes - Changes keyed by the version that introduced them. Omit for a shared shape.
+   * @returns A model with request and response schemas, `parse` and `serialize`.
+   * @throws A failure with kind `Failure.configuration` for an unknown or initial version ID.
+   *
+   * @example
+   * ```ts
+   * const user = versions.model(z.strictObject({ fullName: z.string() }), {
+   *   2: { rename: { from: 'name', to: 'fullName' } },
+   * });
+   * await user.parse(1, { name: 'Ada' }); // { value: { fullName: 'Ada' } }
+   * ```
+   */
+  readonly model: ReturnType<typeof modelFactory<H>>;
+} {
+  const values = registry<H>(options);
+
+  return Object.freeze({ ...values, model: modelFactory(values.versions, values.activeVersions) });
+}
+
+function registry<H extends readonly Version[]>(options: { versions: H; default?: number }) {
   const versions: H = structuredClone(options.versions);
 
   for (const item of versions) {

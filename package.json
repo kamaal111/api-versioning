@@ -27,6 +27,10 @@
     "./hono": {
       "types": "./dist/hono.d.ts",
       "default": "./dist/hono.js"
+    },
+    "./openapi": {
+      "types": "./dist/openapi.d.ts",
+      "default": "./dist/openapi.js"
     }
   },
   "publishConfig": {
@@ -47,7 +51,7 @@
   },
   "devDependencies": {
     "@kamaal111/kamaal-quality-config": "^0.15.0",
-    "@kamaalio/hono-standard-openapi": "^0.3.0",
+    "@kamaalio/hono-standard-openapi": "^0.4.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "arktype": "^2.1.0",

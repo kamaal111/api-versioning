@@ -1,6 +1,6 @@
 import type { StandardJSONSchemaV1 as JSONSpec, StandardSchemaV1 as Schema } from '@standard-schema/spec';
 
-import { invalid } from './registry.ts';
+import { invalid } from './failure.ts';
 import { record, derive, Kind, createStandardSchema, wrapper, type Simple } from './schema.ts';
 
 type Raw = Schema.InferInput<Schema>;
