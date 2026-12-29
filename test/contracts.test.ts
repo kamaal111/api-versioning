@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import * as v from 'valibot';
 import { z } from 'zod';
 
-import { price, pricePage, prices, versions } from '../examples/prices.ts';
+import { price, pricePage, prices, versions } from './prices.ts';
 import { versioning } from '../src/hono.ts';
 import {
   type InferModel,

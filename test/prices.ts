@@ -14,6 +14,7 @@ export const versions = defineVersions({
 
 const schema = z.strictObject({ market_price: z.number(), currency: z.string() });
 
+// Older clients send price without a currency. The handler always receives market_price and currency.
 export const price = defineModel({
   versions,
   schema,
@@ -37,6 +38,7 @@ export function prices(observe: Observe) {
     },
   });
 
+  // Resolve the version before OpenAPI validates the body so both use the same contract.
   app.use(versioning(versions));
 
   const route = createRoute({
@@ -54,6 +56,7 @@ export function prices(observe: Observe) {
   app.openapi(route, async c => {
     const input = c.req.valid('json');
     observe(input);
+    // Convert the validated model back to the shape requested by this client.
     const result = await price.serialize(c.get('apiVersion').id, input);
 
     if (result.issues) {
@@ -90,6 +93,7 @@ function pageOf<T extends z.ZodType>(item: T) {
   return z.strictObject({ entries: z.array(item), next_cursor: z.string().nullable() });
 }
 
+// Migrate each entry while preserving pagination metadata.
 export const pricePage = defineModel({
   versions,
   schema: pageOf(schema),
