@@ -1,0 +1,19 @@
+README.md
+  s_c5bba8b84ad084::t_96ccb52a4fabcd 37-75,121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a4da2bb134818ab5a05fcb62f6a81ef6fd9f1b31174a27cc3f25a78f709b6c89",
+  "prompts": {},
+  "sessions": {
+    "s_c5bba8b84ad084": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3a8-aa41-7ae2-bc0a-3825380e9d5c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Kamaal Farah <kamaal.f1@gmail.com>"
+    }
+  }
+}
