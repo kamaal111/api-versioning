@@ -29,8 +29,10 @@ type Version = InferActiveVersion<typeof versions>;
 type Observe = (value: z.output<typeof schema>) => void;
 
 export function prices(observe: Observe) {
+  const plugin = apiVersioning(versions);
+
   const app = new StandardOpenAPIHono({
-    plugins: [apiVersioning(versions)],
+    plugins: [plugin],
     defaultHook: (result, c) => {
       if (!result.success) {
         return c.json({ issues: result.error }, 422);
@@ -71,10 +73,7 @@ export function prices(observe: Observe) {
   app.openapi(page, c => c.json({ entries: [], next_cursor: null }, 200));
 
   function specification(id: Version) {
-    return app.getOpenAPIDocument(
-      { openapi: '3.1.1', info: { title: 'Prices', version: String(id) } },
-      versions.schemaOptions(id),
-    );
+    return plugin.getDocument(app, { openapi: '3.1.1', info: { title: 'Prices' } }, { version: id });
   }
 
   return { app, specification };

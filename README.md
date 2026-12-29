@@ -108,7 +108,8 @@ Reuse `versions` and `user` from the [quick start](#quick-start) and register th
 import { apiVersioning } from '@kamaalio/api-versioning/openapi';
 import { createRoute, StandardOpenAPIHono } from '@kamaalio/hono-standard-openapi';
 
-const app = new StandardOpenAPIHono({ plugins: [apiVersioning(versions)] });
+const plugin = apiVersioning(versions);
+const app = new StandardOpenAPIHono({ plugins: [plugin] });
 
 const route = createRoute({
   method: 'post',
@@ -129,18 +130,34 @@ app.openapi(route, c => c.json(c.req.valid('json'), 200));
 
 With `X-API-Version: 1`, a client sends `{ "name": "Ada" }`. The handler receives `{ "fullName": "Ada" }` from `c.req.valid('json')`, and the plugin converts the result back to `{ "name": "Ada" }`.
 
-To generate a document for each version, pass `versions.schemaOptions(id)` as the second argument. It selects the request and response schemas. The `info.version` field labels the document.
+If a parent already sets `c.get('apiVersion')`, use `apiVersioning(versions, { negotiation: false })` on the child. The parent owns discovery, headers and invalid-version handling. A missing or inactive selection raises a configuration failure.
+
+### Versioned OpenAPI documents
 
 ```ts
-function specification(id: 1 | 2) {
-  return app.getOpenAPIDocument(
-    { openapi: '3.1.1', info: { title: 'Users', version: String(id) } },
-    versions.schemaOptions(id),
-  );
-}
+const config = { openapi: '3.1.1', info: { title: 'Users' } };
 
-const v1 = specification(1); // name
-const v2 = specification(2); // fullName
+plugin.doc(app, '/openapi', config);
+
+const latest = plugin.getDocument(app, config);
+const first = plugin.getDocument(app, config, { version: 1 });
+const all = plugin.getDocuments(app, config); // Map keyed by active ID
+```
+
+`/openapi.json` serves the latest active contract. Use `/openapi/v1.json` or `/openapi/v2.json` for a specific version. These routes skip version negotiation. Use `{ formatVersion: id => id + '.0.0' }` to customize `info.version`.
+
+To serve the same contracts on a separate router and add YAML alongside JSON, supply a serializer.
+
+```ts
+import { Hono } from 'hono';
+import { stringify } from 'yaml';
+
+const docs = new Hono();
+
+plugin.doc(docs, '/spec', config, {
+  source: app,
+  formats: { yaml: { contentType: 'application/yaml', serialize: stringify } },
+});
 ```
 
 ## Mix validators across versions
