@@ -1,0 +1,25 @@
+CONTRIBUTING.md
+  s_69bf72ab2e6cc4::t_033b14b0a972ef 1-5
+README.md
+  s_69bf72ab2e6cc4::t_b7ac3f35c83896 1-46
+examples/prices.ts
+  s_69bf72ab2e6cc4::t_e2de960c5d99a2 1-108
+scripts/declarations.mjs
+  s_69bf72ab2e6cc4::t_59982b6c27ec3b 1-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d37468368dd3bad28235a32a707c9369af3fecd4",
+  "prompts": {},
+  "sessions": {
+    "s_69bf72ab2e6cc4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c352-8c0b-7d33-a927-0e61fe0a5dd6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Kamaal Farah <kamaal.f1@gmail.com>"
+    }
+  }
+}
