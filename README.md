@@ -99,7 +99,7 @@ Hooks run only on response validation failures. They can return a response synch
 [Hono Standard OpenAPI](https://github.com/kamaal111/hono-standard-openapi) is an optional peer dependency. Only the `/openapi` plugin needs it.
 
 ```sh
-pnpm add hono@^5 @kamaalio/hono-standard-openapi@^0.4.0
+pnpm add hono@^5 @kamaalio/hono-standard-openapi@^0.5.0
 ```
 
 Reuse `versions` and `user` from the [quick start](#quick-start) and register the plugin once on the parent router. It selects request and response schemas for mounted routes and sets `X-API-Version` and `Vary`. Set `responseHeader` or `vary` to `false` to disable either header.
@@ -146,19 +146,22 @@ const all = plugin.getDocuments(app, config); // Map keyed by active ID
 
 `/openapi.json` serves the latest active contract. Use `/openapi/v1.json` or `/openapi/v2.json` for a specific version. These routes skip version negotiation. Use `{ formatVersion: id => id + '.0.0' }` to customize `info.version`.
 
-To serve the same contracts on a separate router and add YAML alongside JSON, supply a serializer.
+Install `js-yaml` to publish YAML alongside JSON.
 
 ```ts
-import { Hono } from 'hono';
-import { stringify } from 'yaml';
-
-const docs = new Hono();
-
-plugin.doc(docs, '/spec', config, {
-  source: app,
-  formats: { yaml: { contentType: 'application/yaml', serialize: stringify } },
+const documents = plugin.documents(app, config, {
+  formats: ['json', 'yaml'],
+  formatVersion: id => id + '.0.0',
+  schemaMetadata: { User: { description: 'A registered user.' } },
 });
+
+documents.mount(app, '/contracts', { aliases: ['/spec'] });
+const yaml = await documents.render('yaml', { version: 1 });
 ```
+
+`/spec.json` follows the latest active contract. The static export matches `/contracts/v1.yaml`.
+
+For public routes, use `apiVersioning(versions, { exclude: ['/keys'] })`. Exact request paths use the default contract without reading or echoing a version header. If you negotiate upstream, exclude the same paths there.
 
 ## Mix validators across versions
 

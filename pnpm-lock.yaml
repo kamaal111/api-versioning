@@ -193,8 +193,8 @@ importers:
         specifier: ^0.15.0
         version: 0.15.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)
       '@kamaalio/hono-standard-openapi':
-        specifier: ^0.4.0
-        version: 0.4.0(@standard-schema/spec@1.1.0)(hono@5.0.6)
+        specifier: ^0.5.0
+        version: 0.5.0(@standard-schema/spec@1.1.0)(hono@5.0.6)(js-yaml@5.6.2)
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -210,6 +210,9 @@ importers:
       husky:
         specifier: ^9.1.7
         version: 9.1.7
+      js-yaml:
+        specifier: ^5.6.2
+        version: 5.6.2
       lint-staged:
         specifier: ^17.7.1
         version: 17.7.1
@@ -349,10 +352,14 @@ packages:
   '@kamaal111/oxlint-plugin-anti-slop@0.0.5':
     resolution: {integrity: sha512-IRBiDRvXQilyF2rUe4YcSqwhVyOuf0/7H8cpJzyumogcUXu9bU2lENIToHpahnQBtZBkF/PcKOvJaKAwEiAjvg==}
 
-  '@kamaalio/hono-standard-openapi@0.4.0':
-    resolution: {integrity: sha512-aISvVC/yCTBCkaoiu6yyRqPwpFFWrWsKTWaEUnvieQ4m0gU5VpGWECjonqBzo/QwiG9AyYxyUecw51wXq5RLpg==}
+  '@kamaalio/hono-standard-openapi@0.5.0':
+    resolution: {integrity: sha512-yq0boXKzHSSostLt5+nvd2sOQqmSOX1OqipZ96+noUfuO3Tqv7EiZ9d24JTCTgC34c5hdBraaIBsM+vH77Jz7w==}
     peerDependencies:
       hono: ^4.11.2 || ^5.0.0
+      js-yaml: ^5.6.2
+    peerDependenciesMeta:
+      js-yaml:
+        optional: true
 
   '@oxc-project/types@0.164.0':
     resolution: {integrity: sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g==}
@@ -950,6 +957,9 @@ packages:
   argparse@2.0.1:
     resolution: {integrity: sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q==}
 
+  argparse@3.0.5:
+    resolution: {integrity: sha512-U1dXhyJkpza1NJXMyVfCTWtELao3TFxb8BW060AdsHFNCOtfRxPCCB9vQTthvAJJv7WdSX1wFBc6r4/y/zeiyw==}
+
   arkregex@0.0.15:
     resolution: {integrity: sha512-mu9vS4b8kTipqr2AfVIL1NYhGH47CZgPdYFzB762lu4/dsxm7hmNsN3ayDahcM9OhepOpTQc+W744yh4KE+mAw==}
 
@@ -1465,6 +1475,10 @@ packages:
 
   js-yaml@4.3.3:
     resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
+    hasBin: true
+
+  js-yaml@5.6.2:
+    resolution: {integrity: sha512-sdRI1lX9CcF2TGbGBgpzy7A4+IBwOKVtasPmXuU/L/vrW2IJABgSUpsZu0+N1OoSSsIgarWLaFCR7VvqQv2/5w==}
     hasBin: true
 
   json-buffer@3.0.1:
@@ -2161,11 +2175,13 @@ snapshots:
     dependencies:
       '@oxlint/plugins': 1.78.0
 
-  '@kamaalio/hono-standard-openapi@0.4.0(@standard-schema/spec@1.1.0)(hono@5.0.6)':
+  '@kamaalio/hono-standard-openapi@0.5.0(@standard-schema/spec@1.1.0)(hono@5.0.6)(js-yaml@5.6.2)':
     dependencies:
       '@hono/standard-validator': 0.4.3(@standard-schema/spec@1.1.0)(hono@5.0.6)
       hono: 5.0.6
       openapi3-ts: 4.6.3
+    optionalDependencies:
+      js-yaml: 5.6.2
     transitivePeerDependencies:
       - '@standard-schema/spec'
 
@@ -2500,6 +2516,8 @@ snapshots:
       color-convert: 2.0.1
 
   argparse@2.0.1: {}
+
+  argparse@3.0.5: {}
 
   arkregex@0.0.15:
     dependencies:
@@ -3143,6 +3161,10 @@ snapshots:
   js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
+
+  js-yaml@5.6.2:
+    dependencies:
+      argparse: 3.0.5
 
   json-buffer@3.0.1: {}
 

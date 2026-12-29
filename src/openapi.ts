@@ -32,7 +32,10 @@ export function apiVersioning<
   E extends VersionEnv<{ versions: H }> = VersionEnv<{ versions: H }>,
 >(
   versions: ReturnType<typeof defineVersions<H>>,
-  options?: (VersionOptions<R> & { negotiation?: true }) | { negotiation: false },
+  options?: ((VersionOptions<R> & { negotiation?: true }) | { negotiation: false }) & {
+    /** Exact public request paths that use the default contract without version headers. */
+    exclude?: readonly string[];
+  },
 ): OpenAPIPlugin<E> & Documents<Active<H[number]>['id']> {
   const handlers = new Set<object>();
 
@@ -52,6 +55,12 @@ export function apiVersioning<
         if (first && handlers.has(first.handler)) {
           return next();
         }
+      }
+
+      if (options?.exclude?.includes(c.req.path)) {
+        c.set('apiVersion', versions.defaultVersion);
+
+        return next();
       }
 
       if (negotiate) {
