@@ -1,0 +1,30 @@
+src/hono.ts
+  s_c5bba8b84ad084::t_63d65fcb33570f 131,142,147
+  s_c5bba8b84ad084::t_67eac55270c2bb 1,116-130,132-141,143-146,148-149
+  s_c5bba8b84ad084::t_0711edd808158b 150-151
+README.md
+  s_c5bba8b84ad084::t_67eac55270c2bb 42,48,51
+  s_c5bba8b84ad084::t_dfb0c7a1cb9917 52
+test/prices.ts
+  s_c5bba8b84ad084::t_67eac55270c2bb 2,46,57,61
+test/examples.test.ts
+  s_c5bba8b84ad084::t_67eac55270c2bb 2,58
+  s_c5bba8b84ad084::t_63d65fcb33570f 68-71,75-97
+  s_c5bba8b84ad084::t_190f697d53cdf8 72-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f3ef3a39613dde3f1458dc7c39abb07c4e210ae5c5e2db2e5ebd0892011f2841",
+  "prompts": {},
+  "sessions": {
+    "s_c5bba8b84ad084": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3a8-aa41-7ae2-bc0a-3825380e9d5c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Kamaal Farah <kamaal.f1@gmail.com>"
+    }
+  }
+}
