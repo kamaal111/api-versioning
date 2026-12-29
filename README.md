@@ -96,6 +96,53 @@ app.get(
 
 Hooks run only on response validation failures. They can return a response synchronously or asynchronously. Returning `undefined` from the selected hook falls back to the exception. Avoid exposing `result.data` or `result.error` to clients because they may contain sensitive information.
 
+## Hono Standard OpenAPI
+
+Install Hono and [Hono Standard OpenAPI](https://github.com/kamaal111/hono-standard-openapi) with `pnpm add hono @kamaalio/hono-standard-openapi`. Reuse `versions` and `user` from the [quick start](#quick-start).
+
+Register `versioning` before your routes so `validationOptions` can pass the version selected by `X-API-Version` to the request schema.
+
+```ts
+import { validationOptions, versionedResponse, versioning, type VersionEnv } from '@kamaalio/api-versioning/hono';
+import { createRoute, StandardOpenAPIHono } from '@kamaalio/hono-standard-openapi';
+
+const app = new StandardOpenAPIHono<VersionEnv<typeof versions>>({ validationOptions });
+app.use(versioning(versions));
+
+const route = createRoute({
+  method: 'post',
+  path: '/users',
+  middleware: versionedResponse(user.response),
+  request: {
+    body: { required: true, content: { 'application/json': { schema: user.request } } },
+  },
+  responses: {
+    200: {
+      description: 'User in the requested API version',
+      content: { 'application/json': { schema: user.response } },
+    },
+  },
+});
+
+app.openapi(route, c => c.json(c.req.valid('json'), 200));
+```
+
+With `X-API-Version: 1`, a client sends `{ "name": "Ada" }`. The handler receives `{ "fullName": "Ada" }` from `c.req.valid('json')`, and `versionedResponse` converts the result back to `{ "name": "Ada" }`.
+
+To generate a document for each version, pass `versions.schemaOptions(id)` as the second argument. It selects the request and response schemas. The `info.version` field labels the document.
+
+```ts
+function specification(id: 1 | 2) {
+  return app.getOpenAPIDocument(
+    { openapi: '3.1.1', info: { title: 'Users', version: String(id) } },
+    versions.schemaOptions(id),
+  );
+}
+
+const v1 = specification(1); // name
+const v2 = specification(2); // fullName
+```
+
 ## Mix validators across versions
 
 You can keep a Valibot schema for existing clients and use ArkType for the current model. Both implement Standard Schema, so you can pass them directly to `change` and `defineModel`. TypeScript infers the fields in both callbacks.
