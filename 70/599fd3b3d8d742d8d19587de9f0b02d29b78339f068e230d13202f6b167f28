@@ -1,0 +1,34 @@
+test/contracts.test.ts
+  s_3ed173481dd081::t_07ae361a649012 6,173-175,178-183
+  s_3ed173481dd081::t_988e61dff56e30 176-177
+  s_3ed173481dd081::t_08c38b57bf9195 184
+README.md
+  s_3ed173481dd081::t_b19aa9262a0d8f 66,69-70,72
+  s_3ed173481dd081::t_07ae361a649012 7,37-65,68,71,74-78
+  s_3ed173481dd081::t_988e61dff56e30 67,73
+  s_3ed173481dd081::t_af82e0f2bc300d 79
+examples/standard-schema.ts
+  s_3ed173481dd081::t_07ae361a649012 1-19,28
+  s_3ed173481dd081::t_988e61dff56e30 21,27
+  s_3ed173481dd081::t_b19aa9262a0d8f 20,22-26
+package.json
+  s_3ed173481dd081::t_a5a8a5f7e6c651 51
+pnpm-lock.yaml
+  s_3ed173481dd081::t_8f3e16258d72b9 203-205,242-247,952-957,2050-2055,2503-2512
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "70599fd3b3d8d742d8d19587de9f0b02d29b78339f068e230d13202f6b167f28",
+  "prompts": {},
+  "sessions": {
+    "s_3ed173481dd081": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c370-41d6-7a32-a6f3-0397d144a362",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Kamaal Farah <kamaal.f1@gmail.com>"
+    }
+  }
+}
