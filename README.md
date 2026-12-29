@@ -15,14 +15,12 @@ pnpm add @kamaalio/api-versioning zod
 Version 2 renamed `name` to `fullName`. Define the current shape and describe the rename.
 
 ```ts
-import { defineModel, defineVersions } from '@kamaalio/api-versioning';
+import { defineVersions } from '@kamaalio/api-versioning';
 import { z } from 'zod';
 
 const versions = defineVersions({ versions: [{ id: 1 }, { id: 2 }] });
-const user = defineModel({
-  versions,
-  schema: z.strictObject({ fullName: z.string() }),
-  changes: { 2: { rename: { from: 'name', to: 'fullName' } } },
+const user = versions.model(z.strictObject({ fullName: z.string() }), {
+  2: { rename: { from: 'name', to: 'fullName' } },
 });
 
 await user.parse(1, { name: 'Ada' });
@@ -100,19 +98,17 @@ Hooks run only on response validation failures. They can return a response synch
 
 Install Hono and [Hono Standard OpenAPI](https://github.com/kamaal111/hono-standard-openapi) with `pnpm add hono @kamaalio/hono-standard-openapi`. Reuse `versions` and `user` from the [quick start](#quick-start).
 
-Register `versioning` before your routes so `validationOptions` can pass the version selected by `X-API-Version` to the request schema.
+Register the plugin once on the parent router with Hono Standard OpenAPI 0.4 or later. It selects request and response schemas for mounted routes and sets `X-API-Version` and `Vary`. Set `responseHeader` or `vary` to `false` to disable either header.
 
 ```ts
-import { validationOptions, versionedResponse, versioning, type VersionEnv } from '@kamaalio/api-versioning/hono';
+import { apiVersioning } from '@kamaalio/api-versioning/openapi';
 import { createRoute, StandardOpenAPIHono } from '@kamaalio/hono-standard-openapi';
 
-const app = new StandardOpenAPIHono<VersionEnv<typeof versions>>({ validationOptions });
-app.use(versioning(versions));
+const app = new StandardOpenAPIHono({ plugins: [apiVersioning(versions)] });
 
 const route = createRoute({
   method: 'post',
   path: '/users',
-  middleware: versionedResponse(user.response),
   request: {
     body: { required: true, content: { 'application/json': { schema: user.request } } },
   },
@@ -127,7 +123,7 @@ const route = createRoute({
 app.openapi(route, c => c.json(c.req.valid('json'), 200));
 ```
 
-With `X-API-Version: 1`, a client sends `{ "name": "Ada" }`. The handler receives `{ "fullName": "Ada" }` from `c.req.valid('json')`, and `versionedResponse` converts the result back to `{ "name": "Ada" }`.
+With `X-API-Version: 1`, a client sends `{ "name": "Ada" }`. The handler receives `{ "fullName": "Ada" }` from `c.req.valid('json')`, and the plugin converts the result back to `{ "name": "Ada" }`.
 
 To generate a document for each version, pass `versions.schemaOptions(id)` as the second argument. It selects the request and response schemas. The `info.version` field labels the document.
 

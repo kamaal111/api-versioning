@@ -1,6 +1,6 @@
 import type { StandardJSONSchemaV1 as JSONSpec, StandardSchemaV1 as Schema } from '@standard-schema/spec';
 
-import { Failure, invalid } from './registry.ts';
+import { Failure, invalid } from './failure.ts';
 
 export const Kind = { rename: 'rename', add: 'add', custom: 'custom' } as const;
 

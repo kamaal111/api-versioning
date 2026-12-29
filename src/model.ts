@@ -1,6 +1,7 @@
 import type { StandardJSONSchemaV1 as JSONSpec, StandardSchemaV1 as Schema } from '@standard-schema/spec';
 
-import { invalid, type Active, type Version } from './registry.ts';
+import { invalid } from './failure.ts';
+import type { Active, Version } from './registry.ts';
 import { add, rename, wrapper } from './schema.ts';
 import { createVersionedSchema, selectVersion, type Step, type Custom } from './versioned-schema.ts';
 
@@ -56,6 +57,27 @@ type Check<T, D> = [D] extends [never]
       : unknown
     : unknown;
 
+type Changes<H extends readonly Version[], S extends Schema, C> = C &
+  Record<Exclude<keyof C, Successor<H>>, never> & {
+    [I in Successor<H>]?: Check<Wire<H, C, I, Schema.InferInput<S>>, I extends keyof C ? C[I] : never>;
+  };
+
+/** Identify dynamic response schemas without matching request schemas from the same vendor. */
+export const responseSchemas = new WeakSet<Schema>();
+
+/** Bind model creation to the registry and its active versions. */
+export function modelFactory<const H extends readonly Version[]>(
+  versions: H,
+  activeVersions: readonly Active<H[number]>[],
+) {
+  return function model<
+    S extends Schema,
+    const C extends { [I in Successor<H>]?: Allowed<Wire<H, C, I, Schema.InferInput<S>>> } = Record<never, never>,
+  >(schema: S, changes?: Changes<H, S, C>): ReturnType<typeof defineModel<H, S, C>> {
+    return defineModel<H, S, C>({ versions: { versions, activeVersions }, schema, changes });
+  };
+}
+
 /**
  * Extract the current value type returned by a successful parse after upgrades and validation.
  *
@@ -91,7 +113,7 @@ export type InferWire<
  * @param options.versions - Registry created by `defineVersions`.
  * @param options.schema - Standard Schema for the newest version.
  * @param options.changes - Key each rename, addition or custom change by the ID that introduced it.
- * Omit IDs where the shape stayed the same.
+ * Omit changes entirely when every version shares the same shape.
  * @returns A model whose `parse` and `serialize` methods resolve to a value or validation issues,
  * plus schemas for individual versions and dynamic version selection.
  * @throws A failure with kind `Failure.configuration` if a change targets an unknown ID or the first version.
@@ -115,10 +137,7 @@ export function defineModel<
 >(options: {
   versions: { versions: H; activeVersions: readonly Active<H[number]>[] };
   schema: S;
-  changes: C &
-    Record<Exclude<keyof C, Successor<H>>, never> & {
-      [I in Successor<H>]?: Check<Wire<H, C, I, Schema.InferInput<S>>, I extends keyof C ? C[I] : never>;
-    };
+  changes?: Changes<H, S, C>;
 }) {
   type Id = H[number]['id'];
 
@@ -128,7 +147,7 @@ export function defineModel<
 
   type Validated<I> = I extends Id ? Wire<H, C, I, Output, true> : never;
 
-  const { schema, versions: registry, changes } = options;
+  const { schema, versions: registry, changes = {} } = options;
   const lookup: Partial<Record<number, Declaration>> = changes;
   const plans = new Map<number, ReturnType<typeof createVersionedSchema>>();
   let current = createVersionedSchema(schema);
@@ -181,6 +200,8 @@ export function defineModel<
 
   const request = selectVersion<Live, Input<Live>, Output>(registry.activeVersions, requestSchema);
   const response = selectVersion<Live, Output, Validated<Live>>(registry.activeVersions, responseSchema);
+
+  responseSchemas.add(response);
 
   function buildSchemas(): { [I in Id]: Schema<Input<I>, Validated<I>> };
   function buildSchemas(): Record<number, Schema> {
