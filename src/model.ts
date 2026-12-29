@@ -56,16 +56,58 @@ type Check<T, D> = [D] extends [never]
       : unknown
     : unknown;
 
+/**
+ * Extract the current value type returned by a successful parse after upgrades and validation.
+ *
+ * @example
+ * ```ts
+ * type User = InferModel<typeof user>;
+ * const current: User = { fullName: 'Ada' };
+ * ```
+ */
 export type InferModel<M extends { parse: (id: never, value: Raw) => Promise<Schema.Result<Raw>> }> = Extract<
   Awaited<ReturnType<M['parse']>>,
   { value: Raw }
 >['value'];
 
+/**
+ * Extract the input accepted by a particular version before validation or upgrades.
+ *
+ * @example
+ * ```ts
+ * type UserV1 = InferWire<typeof user, 1>;
+ * const input: UserV1 = { name: 'Ada' };
+ * ```
+ */
 export type InferWire<
   M extends { wireSchemas: object },
   I extends keyof M['wireSchemas'],
 > = M['wireSchemas'][I] extends Schema ? Schema.InferInput<M['wireSchemas'][I]> : never;
 
+/**
+ * Describe how client payloads map to the current model in both directions.
+ *
+ * @param options - Model definition and version history.
+ * @param options.versions - Registry created by `defineVersions`.
+ * @param options.schema - Standard Schema for the newest version.
+ * @param options.changes - Key each rename, addition or custom change by the ID that introduced it.
+ * Omit IDs where the shape stayed the same.
+ * @returns A model whose `parse` and `serialize` methods resolve to a value or validation issues,
+ * plus schemas for individual versions and dynamic version selection.
+ * @throws A failure with kind `Failure.configuration` if a change targets an unknown ID or the first version.
+ *
+ * @example
+ * ```ts
+ * const versions = defineVersions({ versions: [{ id: 1 }, { id: 2 }] });
+ * const user = defineModel({
+ *   versions,
+ *   schema: z.strictObject({ fullName: z.string() }),
+ *   changes: { 2: { rename: { from: 'name', to: 'fullName' } } },
+ * });
+ * await user.parse(1, { name: 'Ada' }); // { value: { fullName: 'Ada' } }
+ * await user.serialize(1, { fullName: 'Ada' }); // { value: { name: 'Ada' } }
+ * ```
+ */
 export function defineModel<
   const H extends readonly Version[],
   S extends Schema,
@@ -146,13 +188,21 @@ export function defineModel<
   }
 
   return {
+    /** Upgrade requests using the active ID in `libraryOptions.apiVersion`. */
     request,
+    /** Convert responses using the active ID in `libraryOptions.apiVersion`. */
     response,
+    /** Get a schema that validates a registered version without changing versions. */
     schemaFor,
+    /** Get a schema that upgrades requests from the given ID to the current model. */
     requestSchema,
+    /** Get a schema that converts current values to the given version. */
     responseSchema,
+    /** Validate input for an active ID and resolve to the current value or validation issues. */
     parse,
+    /** Convert a current value for an active ID and resolve to the client value or validation issues. */
     serialize,
+    /** Validation schemas indexed by registered ID, including retired versions. */
     wireSchemas: Object.freeze(buildSchemas()),
   };
 }

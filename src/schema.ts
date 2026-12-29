@@ -12,6 +12,26 @@ export function add<const F extends string, const D>(options: { field: F; reques
   return { ...options, kind: Kind.add };
 }
 
+/**
+ * Define a custom conversion between two consecutive versions.
+ *
+ * @param options - Earlier schema and conversion functions.
+ * @param options.previousSchema - Standard Schema that validates the earlier payload.
+ * @param options.upgrade - Map its validated output to input for the newer version.
+ * @param options.downgrade - Map a newer value back to input for the earlier schema.
+ * @returns A change declaration for the newer version's ID in `defineModel`.
+ *
+ * @example
+ * ```ts
+ * const changes = {
+ *   2: change({
+ *     previousSchema: z.object({ name: z.string() }),
+ *     upgrade: ({ name }) => ({ profile: { name } }),
+ *     downgrade: ({ profile }) => ({ name: profile.name }),
+ *   }),
+ * };
+ * ```
+ */
 export function change<S extends Schema, T>(options: {
   previousSchema: S;
   upgrade: (value: Schema.InferOutput<S>) => T;

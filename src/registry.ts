@@ -3,12 +3,29 @@ export interface Version {
   readonly retired?: boolean;
 }
 
+/**
+ * Failure kinds for version resolution, middleware, configuration and schema conversion.
+ *
+ * @example
+ * ```ts
+ * const result = versions.resolve('01');
+ * if (result.kind === Failure.malformed) {
+ *   // Ask the client for a positive decimal ID without leading zeros.
+ * }
+ * ```
+ */
 export const Failure = {
+  /** Invalid registry, model or schema selection. */
   configuration: 'configuration',
+  /** A required version header was absent. */
   missing: 'missing',
+  /** The header was not a canonical positive safe integer. */
   malformed: 'malformed',
+  /** The requested version is no longer active. */
   retired: 'retired',
+  /** The ID is valid but unregistered. */
   unknown: 'unknown',
+  /** The schema cannot supply the requested JSON Schema. */
   documentation: 'documentation',
 } as const;
 
@@ -20,6 +37,15 @@ export type Active<V> = Exclude<V, { retired: true }>;
 
 export type InferVersion<R extends { versions: readonly Version[] }> = R['versions'][number]['id'];
 
+/**
+ * Extract the union of active IDs from a registry type.
+ *
+ * @example
+ * ```ts
+ * const versions = defineVersions({ versions: [{ id: 1, retired: true }, { id: 2 }] });
+ * type ActiveId = InferActiveVersion<typeof versions>; // 2
+ * ```
+ */
 export type InferActiveVersion<R extends { versions: readonly Version[] }> = Active<R['versions'][number]>['id'];
 
 // Compare decimal digits so sparse version IDs do not require tuples as long as the ID.
@@ -67,6 +93,23 @@ function activeVersion<V extends Version>(item: V): item is Active<V> {
   return !item.retired;
 }
 
+/**
+ * Register API versions and choose the fallback for requests without a version header.
+ *
+ * @param options - Version history and default selection.
+ * @param options.versions - Positive safe integer IDs in strictly increasing order. Mark retired entries with `retired: true`.
+ * @param options.default - Active ID to use when the header is absent. Defaults to the highest active ID.
+ * @returns A frozen registry with header resolution, schema options and discovery metadata.
+ * @throws A failure with kind `Failure.configuration` for invalid IDs, no active versions or an inactive default.
+ *
+ * @example
+ * ```ts
+ * const versions = defineVersions({ versions: [{ id: 1 }, { id: 2 }], default: 1 });
+ * versions.resolve(); // { version: { id: 1 } }
+ * versions.resolve('2'); // { version: { id: 2 } }
+ * versions.resolve('3'); // { kind: 'unknown' }
+ * ```
+ */
 export function defineVersions<const H extends readonly Version[]>(options: {
   versions: H & NoInfer<Ordered<H>> & ([Active<H[number]>] extends [never] ? never : unknown);
   default?: NoInfer<Active<H[number]>['id']>;
@@ -142,11 +185,17 @@ export function defineVersions<const H extends readonly Version[]>(options: {
   const discovery = Object.freeze({ default: defaultEntry.id, minimum: minimum.id, latest: latest.id });
 
   return Object.freeze({
+    /** All registered entries in ascending order, including retired versions. */
     versions,
+    /** Entries available to clients, in ascending order. */
     activeVersions: Object.freeze(active),
+    /** Build Standard Schema options for an active ID, e.g. `versions.schemaOptions(2)`. */
     schemaOptions,
+    /** Resolve a decimal header to a version or failure kind. Omit it to select the default. */
     resolve,
+    /** Default, minimum active and latest active IDs. */
     discovery,
+    /** Entry selected when the header is absent. */
     defaultVersion,
   });
 }
