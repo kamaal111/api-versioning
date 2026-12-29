@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/kamaal111/api-versioning/compare/0.3.0...0.3.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* declare Hono Standard OpenAPI as an optional peer ([c023de7](https://github.com/kamaal111/api-versioning/commit/c023de707692a0c7c6a80b5bb5d5849a7faa2084c85b51895429ed7d63cddcc4))
+
 ## [0.3.0](https://github.com/kamaal111/api-versioning/compare/0.2.0...0.3.0) (2026-12-29)
 
 
