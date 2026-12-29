@@ -1,0 +1,155 @@
+import type { StandardJSONSchemaV1 as JSONSpec, StandardSchemaV1 as Schema } from '@standard-schema/spec';
+
+import { Failure, invalid } from './registry.ts';
+
+export const Kind = { rename: 'rename', add: 'add', custom: 'custom' } as const;
+
+export function rename<const F extends string, const T extends string>(options: { from: F; to: T }) {
+  return { ...options, kind: Kind.rename };
+}
+
+export function add<const F extends string, const D>(options: { field: F; requestDefault: D }) {
+  return { ...options, kind: Kind.add };
+}
+
+export function change<S extends Schema, T>(options: {
+  previousSchema: S;
+  upgrade: (value: Schema.InferOutput<S>) => T;
+  downgrade: (value: T) => Schema.InferInput<S>;
+}) {
+  return { change: { ...options, kind: Kind.custom } };
+}
+
+export type Simple = ReturnType<typeof rename> | ReturnType<typeof add>;
+
+type Document = ReturnType<JSONSpec.Converter['input']>;
+
+type Raw = Schema.InferInput<Schema>;
+
+type Documented = Schema & { '~standard': { jsonSchema?: JSONSpec.Converter } };
+
+function converter(schema: Documented) {
+  const json = schema['~standard'].jsonSchema;
+
+  if (!json) {
+    throw { kind: Failure.documentation, message: 'Supply Standard JSON Schema conversion for OpenAPI' };
+  }
+
+  return json;
+}
+
+export function createStandardSchema<I, O>(options: {
+  validate: Schema<I, O>['~standard']['validate'];
+  jsonSchema: JSONSpec.Converter;
+}): Schema<I, O> & JSONSpec<I, O> {
+  return {
+    '~standard': {
+      version: 1,
+      vendor: 'api-versioning',
+      validate: options.validate,
+      jsonSchema: options.jsonSchema,
+    },
+  };
+}
+
+export function wrapper<I, O>(
+  input: Schema,
+  output: Schema,
+  validate: Schema<I, O>['~standard']['validate'],
+): Schema<I, O> & JSONSpec<I, O> {
+  return createStandardSchema<I, O>({
+    validate,
+    jsonSchema: {
+      input: options => converter(input).input(options),
+      output: options => converter(output).output(options),
+    },
+  });
+}
+
+export function record(value: Raw): value is Document {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+const unsupported = 'Supply previousSchema for contracts beyond strict, required primitive fields';
+
+function isString(value: Raw): value is string {
+  return typeof value === 'string';
+}
+
+function validDefault(type: Raw, value: Raw) {
+  return (
+    (type === 'number' && Number.isFinite(value)) ||
+    (type === 'string' && isString(value)) ||
+    (type === 'boolean' && (value === true || value === false))
+  );
+}
+
+export function derive(current: Documented, step: Simple): JSONSpec.Converter {
+  const json = current['~standard'].jsonSchema;
+
+  if (!json) {
+    return invalid(unsupported);
+  }
+
+  const options = { target: 'draft-2020-12' } as const;
+  const doc = json.input(options);
+  const fields = doc.properties;
+
+  if (
+    JSON.stringify(doc) !== JSON.stringify(json.output(options)) ||
+    doc.type !== 'object' ||
+    doc.additionalProperties !== false ||
+    !record(fields) ||
+    !Array.isArray(doc.required) ||
+    Object.keys(doc).some(k => !['$schema', 'type', 'properties', 'required', 'additionalProperties'].includes(k))
+  ) {
+    return invalid(unsupported);
+  }
+
+  const properties = new Map<string, Document>();
+
+  for (const [key, field] of Object.entries(fields)) {
+    if (
+      !doc.required.includes(key) ||
+      !record(field) ||
+      Object.keys(field).length !== 1 ||
+      !['string', 'number', 'boolean'].includes(String(field.type))
+    ) {
+      return invalid(unsupported);
+    }
+
+    properties.set(key, field);
+  }
+
+  if (step.kind === Kind.rename) {
+    const field = properties.get(step.to);
+
+    if (!field || properties.has(step.from)) {
+      return invalid('Unknown or colliding rename');
+    }
+
+    properties.set(step.from, field);
+    properties.delete(step.to);
+  } else {
+    const field = properties.get(step.field);
+
+    if (!field || !validDefault(field.type, step.requestDefault)) {
+      return invalid('Invalid field or request default');
+    }
+
+    properties.delete(step.field);
+  }
+
+  const required = [...properties.keys()];
+
+  function convert() {
+    return {
+      type: 'object',
+      properties: structuredClone(Object.fromEntries(properties)),
+      required: [...required],
+      additionalProperties: false,
+    };
+  }
+
+  return { input: convert, output: convert };
+}
