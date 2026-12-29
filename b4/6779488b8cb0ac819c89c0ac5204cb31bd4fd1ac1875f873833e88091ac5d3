@@ -1,0 +1,19 @@
+release-please-config.json
+  s_53e2532c78e823::t_d40786af69d694 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b46779488b8cb0ac819c89c0ac5204cb31bd4fd1ac1875f873833e88091ac5d3",
+  "prompts": {},
+  "sessions": {
+    "s_53e2532c78e823": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3c7-415d-7391-8e32-e2766855aa56",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Kamaal Farah <kamaal.f1@gmail.com>"
+    }
+  }
+}
