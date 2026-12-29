@@ -33,7 +33,7 @@
     "access": "public"
   },
   "scripts": {
-    "compile": "tsc -p tsconfig.build.json && node scripts/declarations.mjs",
+    "compile": "tsc -p tsconfig.build.json",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint",
@@ -42,10 +42,12 @@
     "test:watch": "vitest",
     "type-check": "tsc --noEmit"
   },
+  "dependencies": {
+    "@standard-schema/spec": "^1.1.0"
+  },
   "devDependencies": {
     "@kamaal111/kamaal-quality-config": "^0.15.0",
     "@kamaalio/hono-standard-openapi": "^0.3.0",
-    "@standard-schema/spec": "^1.1.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "arktype": "^2.1.0",
