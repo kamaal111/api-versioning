@@ -1,0 +1,40 @@
+src/hono.ts
+  s_c5bba8b84ad084::t_ba107bc07811b7 153-154,158-159,170-171,181-183,186-190,193-196
+  s_c5bba8b84ad084::t_8166165a2f4a5f 172-180
+  s_c5bba8b84ad084::t_7025698ae580eb 3,10-13,15,17,57-58,122-123,139,156,160-169
+  s_c5bba8b84ad084::t_67eac55270c2bb 1,124,129-138,140,142-143,145-152,155,157,184-185
+  s_c5bba8b84ad084::t_45a13082901998 14
+  s_c5bba8b84ad084::t_39428429032567 125-128,197
+  s_c5bba8b84ad084::t_63d65fcb33570f 144
+README.md
+  s_c5bba8b84ad084::t_dfb0c7a1cb9917 52
+  s_c5bba8b84ad084::t_67eac55270c2bb 42,48,51
+  s_c5bba8b84ad084::t_45a13082901998 71-98
+test/examples.test.ts
+  s_c5bba8b84ad084::t_7025698ae580eb 5,128-147,151-172
+  s_c5bba8b84ad084::t_67eac55270c2bb 2,59
+  s_c5bba8b84ad084::t_190f697d53cdf8 73-75
+  s_c5bba8b84ad084::t_45a13082901998 148-150
+  s_c5bba8b84ad084::t_8166165a2f4a5f 89
+  s_c5bba8b84ad084::t_ba107bc07811b7 86,88,90-93,97-101,114-115
+  s_c5bba8b84ad084::t_63d65fcb33570f 69-72,76-85,116-127,173
+  s_c5bba8b84ad084::t_4cfd6d4a8eaf47 87,94-96,102-113
+test/prices.ts
+  s_c5bba8b84ad084::t_67eac55270c2bb 2,46,57,61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fd30727b07ce0dd150422119bc27ce0fc9f5f6acb89927a4efbf57361bb25df0",
+  "prompts": {},
+  "sessions": {
+    "s_c5bba8b84ad084": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3a8-aa41-7ae2-bc0a-3825380e9d5c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    }
+  }
+}
