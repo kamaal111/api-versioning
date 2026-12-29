@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/kamaal111/api-versioning/compare/0.3.1...0.4.0) (2026-12-29)
+
+
+### Features
+
+* serve versioned OpenAPI documents from the plugin ([f95ed67](https://github.com/kamaal111/api-versioning/commit/f95ed67a29eeeed7222cce07a3fe2b191473eb67e9f77fb7418525a3439cd37f))
+
 ## [0.3.1](https://github.com/kamaal111/api-versioning/compare/0.3.0...0.3.1) (2026-12-29)
 
 
