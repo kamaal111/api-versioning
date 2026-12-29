@@ -1,0 +1,24 @@
+vitest.config.ts
+  s_e8abf2dc18b0ea::t_f0f110d52dfc48 17-20
+test/contracts.test.ts
+  s_e8abf2dc18b0ea::t_26734538378b74 430,458,481
+  s_e8abf2dc18b0ea::t_690b84718830bf 217-219,221,413,417,446,454,475
+  s_e8abf2dc18b0ea::t_b670058a73184c 410-412,414-416,418-429,431-445,447-453,455-457,459-474,476-480,482-501,504
+  s_e8abf2dc18b0ea::t_2596d46bcea1ed 502-503
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "168ba1aed7de5f46dba2a38a2da2a30357fe9602d60eb0a95649147b133bb109",
+  "prompts": {},
+  "sessions": {
+    "s_e8abf2dc18b0ea": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c3ad-ec40-7ff3-9ca7-f632d3c590d7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Kamaal Farah <kamaal.f1@gmail.com>"
+    }
+  }
+}
