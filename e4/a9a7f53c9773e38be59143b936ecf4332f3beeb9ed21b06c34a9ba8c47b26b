@@ -1,0 +1,33 @@
+README.md
+  s_69bf72ab2e6cc4::t_d40bf0f8066734 161-164,170-172
+src/model.ts
+  s_69bf72ab2e6cc4::t_afa7b0bf334ddb 5,31-43,51-53,154,164-166,198,202,210-214
+src/openapi.ts
+  s_69bf72ab2e6cc4::t_d27acac12dafe2 6,41,81-88,94
+src/schema.ts
+  s_69bf72ab2e6cc4::t_36a5eec3600709 100-101,115,122,124-125,128-142,147-148,150-151,153-157,159-160,162-166,168-174,176,178,181-183
+src/versioned-schema.ts
+  s_69bf72ab2e6cc4::t_25a8dd7af176b3 51,96-99,105,139
+test/completions.test.ts
+  s_69bf72ab2e6cc4::t_65604d7a5480cd 47
+test/contracts.test.ts
+  s_69bf72ab2e6cc4::t_a2355aa74be959 436-442,467
+test/items.test.ts
+  s_69bf72ab2e6cc4::t_5d199b03cbe155 1-2,5,7,9-15,17-28,31-33,36-37,39-40,43,46-50,52-53,56-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e4a9a7f53c9773e38be59143b936ecf4332f3beeb9ed21b06c34a9ba8c47b26b",
+  "prompts": {},
+  "sessions": {
+    "s_69bf72ab2e6cc4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c352-8c0b-7d33-a927-0e61fe0a5dd6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Kamaal Farah <kamaal.f1@gmail.com>"
+    }
+  }
+}
