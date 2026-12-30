@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/kamaal111/api-versioning/compare/0.4.0...0.5.0) (2026-12-30)
+
+
+### Features
+
+* publish versioned contracts from one OpenAPI router ([c9b3fdf](https://github.com/kamaal111/api-versioning/commit/c9b3fdf7ccf4f0b7038f18931389e16315bfd0dd843420057251ca2a52ba7be9))
+
 ## [0.4.0](https://github.com/kamaal111/api-versioning/compare/0.3.1...0.4.0) (2026-12-29)
 
 
