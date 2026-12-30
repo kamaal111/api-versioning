@@ -2,8 +2,15 @@ import type { StandardJSONSchemaV1 as JSONSpec, StandardSchemaV1 as Schema } fro
 
 import { invalid } from './failure.ts';
 import type { Active, Version } from './registry.ts';
-import { add, rename, wrapper } from './schema.ts';
+import { add, rename, versionedSchemas, wrapper } from './schema.ts';
 import { createVersionedSchema, selectVersion, type Step, type Custom } from './versioned-schema.ts';
+
+// Describe the JSON produced by a stream without reading it to infer the response type.
+class StreamResponse<T, Status extends number> extends Response {
+  declare readonly _data: T;
+  declare readonly _status: Status;
+  declare readonly _format: 'json';
+}
 
 type Raw = Schema.InferInput<Schema>;
 
@@ -63,7 +70,7 @@ type Changes<H extends readonly Version[], S extends Schema, C> = C &
   };
 
 /** Identify dynamic response schemas without matching request schemas from the same vendor. */
-export const responseSchemas = new WeakSet<Schema>();
+export const responseSchemas = new WeakMap<Schema, ReadonlySet<number>>();
 
 /** Bind model creation to the registry and its active versions. */
 export function modelFactory<const H extends readonly Version[]>(
@@ -150,7 +157,8 @@ export function defineModel<
   const { schema, versions: registry, changes = {} } = options;
   const lookup: Partial<Record<number, Declaration>> = changes;
   const plans = new Map<number, ReturnType<typeof createVersionedSchema>>();
-  let current = createVersionedSchema(schema);
+  const latest = createVersionedSchema(schema);
+  let current = latest;
 
   for (const { id } of [...registry.versions].reverse()) {
     plans.set(id, current);
@@ -201,7 +209,26 @@ export function defineModel<
   const request = selectVersion<Live, Input<Live>, Output>(registry.activeVersions, requestSchema);
   const response = selectVersion<Live, Output, Validated<Live>>(registry.activeVersions, responseSchema);
 
-  responseSchemas.add(response);
+  const stream = {
+    ...response,
+    /** Send a UTF-8 JSON stream already encoded for the selected version. */
+    send<const Status extends number>(
+      body: ReadableStream<Uint8Array>,
+      status: Status,
+      headers?: ConstructorParameters<typeof Headers>[0],
+    ) {
+      const fields = new Headers(headers);
+      fields.set('Content-Type', 'application/json');
+
+      return new StreamResponse<Validated<Live>, Status>(body, { status, headers: fields });
+    },
+  };
+
+  versionedSchemas.add(stream);
+  responseSchemas.set(
+    response,
+    new Set(registry.activeVersions.filter(entry => plan(entry.id) !== latest).map(entry => entry.id)),
+  );
 
   function buildSchemas(): { [I in Id]: Schema<Input<I>, Validated<I>> };
   function buildSchemas(): Record<number, Schema> {
@@ -213,6 +240,8 @@ export function defineModel<
     request,
     /** Convert responses using the active ID in `libraryOptions.apiVersion`. */
     response,
+    /** Document the selected response shape while the producer streams its own versioned bytes. */
+    stream,
     /** Get a schema that validates a registered version without changing versions. */
     schemaFor,
     /** Get a schema that upgrades requests from the given ID to the current model. */

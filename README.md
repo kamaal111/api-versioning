@@ -99,10 +99,20 @@ Hooks run only on response validation failures. They can return a response synch
 [Hono Standard OpenAPI](https://github.com/kamaal111/hono-standard-openapi) is an optional peer dependency. Only the `/openapi` plugin needs it.
 
 ```sh
-pnpm add hono@^5 @kamaalio/hono-standard-openapi@^0.5.0
+pnpm add hono@^5 @kamaalio/hono-standard-openapi@^0.6.0
 ```
 
-Reuse `versions` and `user` from the [quick start](#quick-start) and register the plugin once on the parent router. It selects request and response schemas for mounted routes and sets `X-API-Version` and `Vary`. Set `responseHeader` or `vary` to `false` to disable either header.
+Register the plugin once on the parent router. It versions JSON bodies, parameters, headers, cookies and successful JSON responses on every OpenAPI route, including mounted children.
+
+```ts
+const versions = defineVersions({ versions: [{ id: 1 }] });
+const app = new StandardOpenAPIHono({ plugins: [apiVersioning(versions)] });
+app.route('/users', users);
+```
+
+Leave ordinary schemas in place. Responses that need no migration pass through without parsing or validation, preserving bytes and ETags. The plugin sets `X-API-Version` and `Vary` by default.
+
+When a field changes, use the `user` model from the [quick start](#quick-start).
 
 ```ts
 import { apiVersioning } from '@kamaalio/api-versioning/openapi';
@@ -131,6 +141,15 @@ app.openapi(route, c => c.json(c.req.valid('json'), 200));
 With `X-API-Version: 1`, a client sends `{ "name": "Ada" }`. The handler receives `{ "fullName": "Ada" }` from `c.req.valid('json')`, and the plugin converts the result back to `{ "name": "Ada" }`.
 
 If a parent already sets `c.get('apiVersion')`, use `apiVersioning(versions, { negotiation: false })` on the child. The parent owns discovery, headers and invalid-version handling. A missing or inactive selection raises a configuration failure.
+
+### Streaming JSON
+
+Use `user.stream` as the response schema to document each version while your producer writes the selected format. The plugin leaves the stream untouched.
+
+```ts
+const version = c.get('apiVersion').id;
+return user.stream.send(streamUsers(version), 200);
+```
 
 ### Versioned OpenAPI documents
 
