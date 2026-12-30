@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/kamaal111/api-versioning/compare/0.9.0...0.9.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* align the optional Hono Standard OpenAPI peer with 0.10 ([ae220f2](https://github.com/kamaal111/api-versioning/commit/ae220f2e4440e3098d89f2c5aeaaf83b6b2714d0e92b2da1feed08f368f7989e))
+
 ## [0.9.0](https://github.com/kamaal111/api-versioning/compare/0.8.0...0.9.0) (2026-12-30)
 
 
