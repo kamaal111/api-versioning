@@ -1,6 +1,7 @@
 import type { StandardJSONSchemaV1 as JSONSpec, StandardSchemaV1 as Schema } from '@standard-schema/spec';
 
 import { invalid } from './failure.ts';
+import { composeItems, responseSchemas, type Items } from './items.ts';
 import type { Active, Version } from './registry.ts';
 import { add, rename, wrapper } from './schema.ts';
 import { createVersionedSchema, selectVersion, type Step, type Custom } from './versioned-schema.ts';
@@ -61,9 +62,6 @@ type Changes<H extends readonly Version[], S extends Schema, C> = C &
   Record<Exclude<keyof C, Successor<H>>, never> & {
     [I in Successor<H>]?: Check<Wire<H, C, I, Schema.InferInput<S>>, I extends keyof C ? C[I] : never>;
   };
-
-/** Identify dynamic response schemas without matching request schemas from the same vendor. */
-export const responseSchemas = new WeakMap<Schema, ReadonlySet<number>>();
 
 /** Bind model creation to the registry and its active versions. */
 export function modelFactory<const H extends readonly Version[]>(
@@ -217,6 +215,10 @@ export function defineModel<
     request,
     /** Convert responses using the active ID in `libraryOptions.apiVersion`. */
     response,
+    /** Compose array item responses for ordinary JSON, structured streams and documentation. */
+    responseWithItems(fields: Items<Output>) {
+      return composeItems<Output>(response, fields);
+    },
     /** Get a schema that validates a registered version without changing versions. */
     schemaFor,
     /** Get a schema that upgrades requests from the given ID to the current model. */

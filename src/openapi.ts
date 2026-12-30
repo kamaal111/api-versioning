@@ -3,8 +3,8 @@ import { matchedRoutes } from 'hono/route';
 
 import { documents, type Documents } from './documents.ts';
 import { invalid } from './failure.ts';
+import { responseSchemas, streamItems } from './items.ts';
 import { convertValue, validationOptions, versioning, type VersionEnv, type VersionOptions } from './middleware.ts';
-import { responseSchemas } from './model.ts';
 import type { Active, defineVersions, Version } from './registry.ts';
 import { versionedSchemas } from './schema.ts';
 
@@ -78,6 +78,9 @@ export function apiVersioning<
     validationOptions,
     transformSchema(schema, context) {
       return versionedSchemas.has(schema) ? schema : versions.model(schema)[context.direction];
+    },
+    transformStream(schema, c) {
+      return streamItems(schema, c.get('apiVersion').id);
     },
     transformResponse(schema, c) {
       if (responseSchemas.get(schema)?.has(c.get('apiVersion').id)) {

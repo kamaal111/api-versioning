@@ -155,6 +155,21 @@ const users = jsonStream(user.response);
 return users.send(streamUsers(c.get('apiVersion').id), 200);
 ```
 
+For structured streams, declare the array item models once. The same response works for ordinary JSON and generated documents.
+
+```ts
+const page = versions.model(z.object({ users: z.array(z.object({ fullName: z.string() })) }));
+const response = page.responseWithItems({ users: user.response });
+const stream = jsonStream(response);
+
+// Declare stream.schema in the route and return this from the handler.
+return stream.sendFields(c, { users: readUsers() }, 200);
+```
+
+Use inline array fields on an object. Each item can have its own migration.
+Whole-document migrations require a complete response and are rejected before structured streaming starts.
+Validate cross-record constraints in your producer. A failed record interrupts the stream.
+
 ### Versioned OpenAPI documents
 
 ```ts
