@@ -1,0 +1,23 @@
+package.json
+  s_69bf72ab2e6cc4::t_548b3c367eda54 54,72
+pnpm-lock.yaml
+  s_69bf72ab2e6cc4::t_b8389133af6783 196-197,355-356,2178
+pnpm-workspace.yaml
+  s_69bf72ab2e6cc4::t_db94ab11df0d18 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "57c63cb7b6a1f367f777db934a55aaa03621a4e8ddf0576d91a1ea4ebea496fc",
+  "prompts": {},
+  "sessions": {
+    "s_69bf72ab2e6cc4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c352-8c0b-7d33-a927-0e61fe0a5dd6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Kamaal Farah <kamaal.f1@gmail.com>"
+    }
+  }
+}
