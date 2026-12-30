@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/kamaal111/api-versioning/compare/0.7.0...0.8.0) (2026-12-30)
+
+
+### Features
+
+* migrate nested response items in structured JSON streams ([436e365](https://github.com/kamaal111/api-versioning/commit/436e36568502d4ae9f0a8e166fbc30ce1302f1f9c07b47354f8bda4d44dbfa69))
+
 ## [0.7.0](https://github.com/kamaal111/api-versioning/compare/0.6.0...0.7.0) (2026-12-30)
 
 
