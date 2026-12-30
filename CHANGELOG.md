@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.0](https://github.com/kamaal111/api-versioning/compare/0.8.0...0.9.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* propagate migrations through composed response schemas
+
+### Features
+
+* propagate migrations through composed response schemas ([029697a](https://github.com/kamaal111/api-versioning/commit/029697a491a0388af5a86fc04cc04b505dc6c5d5e2140fbc9ba108677a1806e3))
+
 ## [0.8.0](https://github.com/kamaal111/api-versioning/compare/0.7.0...0.8.0) (2026-12-30)
 
 
