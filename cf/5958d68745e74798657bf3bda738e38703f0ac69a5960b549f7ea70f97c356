@@ -1,0 +1,33 @@
+README.md
+  s_69bf72ab2e6cc4::t_214cd187eaaa3a 158-172
+package.json
+  s_69bf72ab2e6cc4::t_9e1e888f560967 54,72
+pnpm-workspace.yaml
+  s_69bf72ab2e6cc4::t_e3fc092b387e9d 1-2
+src/items.ts
+  s_69bf72ab2e6cc4::t_149aa69f22c40e 1-145
+src/model.ts
+  s_69bf72ab2e6cc4::t_bc325d083c2a85 4,218-221
+src/openapi.ts
+  s_69bf72ab2e6cc4::t_48f4bf5c3bced6 6,82-84
+test/items.test.ts
+  s_69bf72ab2e6cc4::t_8931fde6baca06 1-52
+test/openapi.test.ts
+  s_69bf72ab2e6cc4::t_be029b21033de1 211-269
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf5958d68745e74798657bf3bda738e38703f0ac69a5960b549f7ea70f97c356",
+  "prompts": {},
+  "sessions": {
+    "s_69bf72ab2e6cc4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c352-8c0b-7d33-a927-0e61fe0a5dd6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Kamaal Farah <kamaal.f1@gmail.com>"
+    }
+  }
+}
