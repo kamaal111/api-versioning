@@ -208,3 +208,62 @@ test('documents a migrated stream without reading the producer response', async 
     200: { content: { 'application/json': { schema: { required: ['name'] } } } },
   });
 });
+
+test('uses the same child contracts for backup streams, JSON and documentation', async () => {
+  const plugin = apiVersioning(versions);
+  const app = new StandardOpenAPIHono({ plugins: [plugin] });
+  const record = z.strictObject({ fullName: z.string() });
+
+  const parent = versions.model(
+    z.object({
+      version: z.number(),
+      cards: z.array(record),
+      collections: z.array(record),
+      wishlist: z.array(record).optional(),
+    }),
+  );
+
+  const response = parent.responseWithItems({
+    cards: user.response,
+    collections: current.response,
+    wishlist: user.response,
+  });
+
+  const stream = jsonStream(response);
+  const body = { version: 1, cards: [{ fullName: 'Ada' }], collections: [{ fullName: 'Unfiled' }] };
+  const legacy = { ...body, cards: [{ name: 'Ada' }] };
+  app.openapi(
+    {
+      method: 'get',
+      path: '/backup',
+      responses: { 200: { description: 'Backup', content: { 'application/json': { schema: stream.schema } } } },
+    },
+    c => stream.sendFields(c, body, 200),
+  );
+
+  for (const [id, expected] of [
+    [1, legacy],
+    [2, body],
+  ] as const) {
+    const result = await app.request('/backup', { headers: { 'X-API-Version': String(id) } });
+    expect(await result.json()).toEqual(expected);
+    const doc = plugin.getDocument(app, { openapi: '3.1.1', info: { title: 'Backups' } }, { version: id });
+    expect(doc.paths?.['/backup']?.get).toMatchObject({
+      responses: {
+        200: {
+          content: {
+            'application/json': {
+              schema: { properties: { cards: { items: { required: [id === 1 ? 'name' : 'fullName'] } } } },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  const options = { libraryOptions: { apiVersion: 1 } };
+  expect(await response['~standard'].validate(body, options)).toEqual({ value: legacy });
+  expect(await response['~standard'].validate(null, options)).toHaveProperty('issues');
+  expect(() => user.responseWithItems({})).toThrow(expect.objectContaining({ kind: 'configuration' }));
+  expect(() => parent.responseWithItems({ cards: record })).toThrow(expect.objectContaining({ kind: 'configuration' }));
+});
