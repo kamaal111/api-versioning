@@ -48,7 +48,7 @@ function upgrade(value: Raw, step: Simple): Schema.Result<Raw> {
   }
 
   if (!Object.hasOwn(value, step.from)) {
-    return { issues: [{ path: [step.from], message: 'Missing field' }] };
+    return { value };
   }
 
   const { [step.from]: field, ...rest } = value;
@@ -93,12 +93,16 @@ function downgrade(value: Raw, step: Simple) {
     return previous;
   }
 
+  if (!Object.hasOwn(value, step.to)) {
+    return value;
+  }
+
   const { [step.to]: field, ...rest } = value;
 
   return { ...rest, [step.from]: field };
 }
 
-export function createVersionedSchema(schema: Schema, change?: { next: Plan; step: Step }): Plan {
+export function createVersionedSchema(schema: Schema, change?: { next: Plan; step: Step; apiVersion: number }): Plan {
   if (!change) {
     const current = wrapper(schema, schema, (value, options) => schema['~standard'].validate(value, options));
 
@@ -132,7 +136,7 @@ export function createVersionedSchema(schema: Schema, change?: { next: Plan; ste
   }
 
   const wire = createStandardSchema({
-    jsonSchema: derive(next.wire, step),
+    jsonSchema: derive(next.wire, step, change.apiVersion),
     async validate(value, options) {
       const parsed = await validateUpgrade(next.wire, step, value, options);
 

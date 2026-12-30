@@ -158,15 +158,18 @@ return users.send(streamUsers(c.get('apiVersion').id), 200);
 For structured streams, declare the array item models once. The same response works for ordinary JSON and generated documents.
 
 ```ts
-const page = versions.model(z.object({ users: z.array(z.object({ fullName: z.string() })) }));
-const response = page.responseWithItems({ users: user.response });
-const stream = jsonStream(response);
+import { arraySchema, objectSchema } from '@kamaalio/hono-standard-openapi';
+
+const page = versions.model(objectSchema({ users: arraySchema(user.response) }));
+const stream = jsonStream(page.response);
 
 // Declare stream.schema in the route and return this from the handler.
 return stream.sendFields(c, { users: readUsers() }, 200);
 ```
 
-Use inline array fields on an object. Each item can have its own migration.
+Replace `responseWithItems` with `objectSchema` and `arraySchema` as shown above. Use the same `page.response` for ordinary JSON. The plugin follows composed members automatically. Unchanged versions pass through without validation.
+
+Group operations for one version with `{ steps: [{ rename: { from: 'name', to: 'fullName' } }, { add: { field: 'currency', requestDefault: 'EUR' } }] }`. Steps run in the listed order when downgrading responses and in reverse when upgrading requests.
 Whole-document migrations require a complete response and are rejected before structured streaming starts.
 Validate cross-record constraints in your producer. A failed record interrupts the stream.
 

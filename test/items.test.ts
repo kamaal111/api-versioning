@@ -1,52 +1,59 @@
-import { defineVersions, Failure } from '@kamaalio/api-versioning';
+import { defineVersions } from '@kamaalio/api-versioning';
+import { arraySchema, objectSchema } from '@kamaalio/hono-standard-openapi';
 import { z } from 'zod';
 
-import { composeItems, streamItems } from '../src/items.ts';
+import { streamItems } from '../src/items.ts';
 
-const registry = defineVersions({ versions: [{ id: 1 }, { id: 2 }] });
+const registry = defineVersions({ versions: [{ id: 1 }, { id: 2 }, { id: 3 }] });
 
-const child = registry.model(z.strictObject({ fullName: z.string() }), {
-  2: { rename: { from: 'name', to: 'fullName' } },
+const child = registry.model(
+  z.object({ name: z.string().overwrite(v => v + '!'), currency: z.string(), nickname: z.string().optional() }),
+  {
+    2: { steps: [{ rename: { from: 'old', to: 'name' } }, { add: { field: 'currency', requestDefault: 'EUR' } }] },
+    3: { rename: { from: 'alias', to: 'nickname' } },
+  },
+);
+
+test('migrates nested records once and rejects incompatible streams', async () => {
+  const page = registry.model(objectSchema({ users: arraySchema(child.response) }));
+  const convert = streamItems(page.response, 1);
+  assert(convert);
+  const row = { name: 'Ada', currency: 'EUR' };
+  expect(await convert('users', row)).toEqual({ old: 'Ada!' });
+  expect(await convert('unrelated', 1)).toBe(1);
+  await expect(convert('users', {})).rejects.toThrow('Invalid versioned stream item');
+  expect(await page.serialize(1, { users: [row] })).toEqual({ value: { users: [{ old: 'Ada!' }] } });
+  expect(await child.parse(1, { old: 'Ada' })).toEqual({ value: { name: 'Ada!', currency: 'EUR' } });
+  expect(() => streamItems(child.response, 1)).toThrow('whole-response');
+  expect(() => streamItems(child.response, 4)).toThrow('Incompatible');
 });
 
-const parent = registry.model(z.object({ users: z.array(z.object({ fullName: z.string() })) }));
-const options = { target: 'draft-2020-12', libraryOptions: { apiVersion: 1 } } as const;
-const invalid = expect.objectContaining({ kind: Failure.configuration });
-
-test('rejects whole-document migrations before reading items', () => {
-  expect(() => streamItems(child.response, 1)).toThrow(invalid);
-  const wrong = composeItems(parent.response, { missing: child.response });
-  expect(() => wrong['~standard'].jsonSchema.output(options)).toThrow(invalid);
-  const scalar = composeItems(registry.model(z.string()).response, {});
-  expect(() => scalar['~standard'].jsonSchema.output(options)).toThrow(invalid);
-});
-
-test('reports invalid child records and skips unrelated fields', async () => {
-  const schema = composeItems(parent.response, { users: child.response, other: undefined });
+test('discovers intersections, nullable fields and optional-only objects', async () => {
+  const { allOf } = await import('@kamaalio/hono-standard-openapi');
+  const schema = objectSchema({ item: allOf([child.response]) }, { nullable: ['item'] });
   const convert = streamItems(schema, 1);
   assert(convert);
-  expect(await convert('other', 42)).toBe(42);
-  await expect(convert('users', {})).rejects.toThrow('Invalid versioned stream item');
+  expect(await convert('item', null)).toBeNull();
+  expect(await convert('item', { name: 'Ada', currency: 'EUR' })).toEqual({ old: 'Ada!' });
 
-  const constrained = registry.model(z.strictObject({ fullName: z.string().refine(value => value.length > 1) }), {
-    2: { rename: { from: 'name', to: 'fullName' } },
+  const optional = registry.model(z.object({ nickname: z.string().optional() }), {
+    2: { rename: { from: 'alias', to: 'nickname' } },
   });
 
-  const response = parent.responseWithItems({ users: constrained.response });
-  expect(await response['~standard'].validate({ users: [{ fullName: 'A' }] }, options)).toMatchObject({
-    issues: [{ path: ['users', 0, 'fullName'] }],
-  });
+  expect(await optional.serialize(1, {})).toEqual({ value: {} });
 });
 
-test('prefixes a pathless validation issue with the array position', async () => {
-  const schema = z.object({ fullName: z.string() });
-
-  const contract = registry.model({
-    '~standard': { ...schema['~standard'], validate: () => ({ issues: [{ message: 'Rejected' }] }) },
+test('downgrades a nested child before renaming its parent field', async () => {
+  const page = registry.model(objectSchema({ user: child.response }), { 2: { rename: { from: 'owner', to: 'user' } } });
+  expect(await page.serialize(1, { user: { name: 'Ada', currency: 'EUR' } })).toEqual({
+    value: { owner: { old: 'Ada!' } },
   });
 
-  const response = composeItems(parent.response, { users: contract.response });
-  expect(await response['~standard'].validate({ users: [{ fullName: 'Ada' }] }, options)).toEqual({
-    issues: [{ message: 'Rejected', path: ['users', 0] }],
+  const request = registry.model(objectSchema({ user: child.request }), {
+    2: { rename: { from: 'owner', to: 'user' } },
+  });
+
+  expect(await request.parse(1, { owner: { old: 'Ada' } })).toEqual({
+    value: { user: { name: 'Ada!', currency: 'EUR' } },
   });
 });

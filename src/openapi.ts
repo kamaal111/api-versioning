@@ -3,7 +3,7 @@ import { matchedRoutes } from 'hono/route';
 
 import { documents, type Documents } from './documents.ts';
 import { invalid } from './failure.ts';
-import { responseSchemas, streamItems } from './items.ts';
+import { needsMigration, streamItems } from './items.ts';
 import { convertValue, validationOptions, versioning, type VersionEnv, type VersionOptions } from './middleware.ts';
 import type { Active, defineVersions, Version } from './registry.ts';
 import { versionedSchemas } from './schema.ts';
@@ -38,6 +38,7 @@ export function apiVersioning<
   },
 ): OpenAPIPlugin<E> & Documents<Active<H[number]>['id']> {
   const handlers = new Set<object>();
+  const migrations = new WeakMap<object, Set<number>>();
 
   const negotiate =
     options?.negotiation !== false
@@ -77,13 +78,20 @@ export function apiVersioning<
     },
     validationOptions,
     transformSchema(schema, context) {
-      return versionedSchemas.has(schema) ? schema : versions.model(schema)[context.direction];
+      const selected = versionedSchemas.has(schema) ? schema : versions.model(schema)[context.direction];
+
+      if (context.direction === 'response') {
+        const ids = new Set(versions.activeVersions.map(entry => entry.id).filter(id => needsMigration(selected, id)));
+        migrations.set(selected, ids);
+      }
+
+      return selected;
     },
     transformStream(schema, c) {
       return streamItems(schema, c.get('apiVersion').id);
     },
     transformResponse(schema, c) {
-      if (responseSchemas.get(schema)?.has(c.get('apiVersion').id)) {
+      if (migrations.get(schema)?.has(c.get('apiVersion').id)) {
         return value => convertValue(c, schema, value);
       }
     },

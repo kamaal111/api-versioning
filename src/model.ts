@@ -1,9 +1,8 @@
 import type { StandardJSONSchemaV1 as JSONSpec, StandardSchemaV1 as Schema } from '@standard-schema/spec';
 
 import { invalid } from './failure.ts';
-import { composeItems, responseSchemas, type Items } from './items.ts';
 import type { Active, Version } from './registry.ts';
-import { add, rename, wrapper } from './schema.ts';
+import { responses, add, rename, wrapper } from './schema.ts';
 import { createVersionedSchema, selectVersion, type Step, type Custom } from './versioned-schema.ts';
 
 type Raw = Schema.InferInput<Schema>;
@@ -29,15 +28,19 @@ function compile(input: Declaration): Step {
   return input.change;
 }
 
-type Previous<T, S, Parsed extends boolean> = S extends { change: infer D extends Custom }
-  ? Parsed extends true
-    ? Schema.InferOutput<D['previousSchema']>
-    : Schema.InferInput<D['previousSchema']>
-  : S extends { add: { field: infer K extends string } }
-    ? Omit<T, K>
-    : S extends { rename: { from: infer F extends string; to: infer K extends keyof T } }
-      ? Omit<T, K> & Record<F, T[K]>
-      : T;
+type Previous<T, S, Parsed extends boolean> = S extends { steps: infer Steps }
+  ? Previous<T, Steps, Parsed>
+  : S extends readonly [infer First, ...infer Rest]
+    ? Previous<Previous<T, First, Parsed>, Rest, Parsed>
+    : S extends { change: infer D extends Custom }
+      ? Parsed extends true
+        ? Schema.InferOutput<D['previousSchema']>
+        : Schema.InferInput<D['previousSchema']>
+      : S extends { add: { field: infer K extends string } }
+        ? Omit<T, K>
+        : S extends { rename: { from: infer F extends string; to: infer K extends keyof T } }
+          ? { [P in keyof T as P extends K ? F : P]: T[P] }
+          : T;
 
 type Wire<H, C, I, T, Parsed extends boolean = false> = H extends readonly [...infer Rest, infer Last extends Version]
   ? Last['id'] extends I
@@ -45,7 +48,9 @@ type Wire<H, C, I, T, Parsed extends boolean = false> = H extends readonly [...i
     : Wire<Rest, C, I, Last['id'] extends keyof C ? Previous<T, C[Last['id']], Parsed> : T, Parsed>
   : T;
 
-type Allowed<T> =
+type Allowed<T> = Operation<T> | { steps: readonly [Operation<T>, ...Operation<T>[]] };
+
+type Operation<T> =
   | { rename: { from: string; to: keyof T } }
   | { [K in keyof T]-?: { add: { field: K; requestDefault: T[K] } } }[keyof T]
   | { change: Custom & { upgrade: (value: never) => T } };
@@ -146,7 +151,7 @@ export function defineModel<
   type Validated<I> = I extends Id ? Wire<H, C, I, Output, true> : never;
 
   const { schema, versions: registry, changes = {} } = options;
-  const lookup: Partial<Record<number, Declaration>> = changes;
+  const lookup: Partial<Record<number, Declaration | { steps: readonly Declaration[] }>> = changes;
   const plans = new Map<number, ReturnType<typeof createVersionedSchema>>();
   const latest = createVersionedSchema(schema);
   let current = latest;
@@ -156,7 +161,9 @@ export function defineModel<
     const input = lookup[id];
 
     if (input) {
-      current = createVersionedSchema(schema, { next: current, step: compile(input) });
+      for (const operation of 'steps' in input ? input.steps : [input]) {
+        current = createVersionedSchema(schema, { next: current, step: compile(operation), apiVersion: id });
+      }
     }
   }
 
@@ -188,11 +195,11 @@ export function defineModel<
   }
 
   async function parse<I extends Active<H[number]>['id']>(id: I, value: Raw) {
-    return requestSchema(id)['~standard'].validate(value);
+    return requestSchema(id)['~standard'].validate(value, { libraryOptions: { apiVersion: id } });
   }
 
   async function serialize<I extends Active<H[number]>['id']>(id: I, value: Output) {
-    return responseSchema(id)['~standard'].validate(value);
+    return responseSchema(id)['~standard'].validate(value, { libraryOptions: { apiVersion: id } });
   }
 
   type Live = Active<H[number]>['id'];
@@ -200,11 +207,11 @@ export function defineModel<
   const request = selectVersion<Live, Input<Live>, Output>(registry.activeVersions, requestSchema);
   const response = selectVersion<Live, Output, Validated<Live>>(registry.activeVersions, responseSchema);
 
-  responseSchemas.set(
-    response,
-    new Set(registry.activeVersions.filter(entry => plan(entry.id) !== latest).map(entry => entry.id)),
-  );
-
+  responses.set(response, {
+    source: schema,
+    active: new Set(registry.activeVersions.map(entry => entry.id)),
+    ids: new Set(registry.activeVersions.filter(entry => plan(entry.id) !== latest).map(entry => entry.id)),
+  });
   function buildSchemas(): { [I in Id]: Schema<Input<I>, Validated<I>> };
   function buildSchemas(): Record<number, Schema> {
     return Object.fromEntries(registry.versions.map(v => [v.id, schemaFor(v.id)]));
@@ -215,10 +222,6 @@ export function defineModel<
     request,
     /** Convert responses using the active ID in `libraryOptions.apiVersion`. */
     response,
-    /** Compose array item responses for ordinary JSON, structured streams and documentation. */
-    responseWithItems(fields: Items<Output>) {
-      return composeItems<Output>(response, fields);
-    },
     /** Get a schema that validates a registered version without changing versions. */
     schemaFor,
     /** Get a schema that upgrades requests from the given ID to the current model. */
