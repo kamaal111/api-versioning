@@ -1,6 +1,6 @@
 import { defineVersions, type InferWire } from '@kamaalio/api-versioning';
 import { apiVersioning } from '@kamaalio/api-versioning/openapi';
-import { jsonStream, StandardOpenAPIHono } from '@kamaalio/hono-standard-openapi';
+import { arraySchema, objectSchema, jsonStream, StandardOpenAPIHono } from '@kamaalio/hono-standard-openapi';
 import { z } from 'zod';
 
 const versions = defineVersions({ versions: [{ id: 1 }, { id: 2 }] });
@@ -12,9 +12,7 @@ const user = versions.model(z.strictObject({ fullName: z.string() }), {
 const current = versions.model(z.strictObject({ fullName: z.string() }));
 
 test('selects the response by status on nested routes and leaves other bodies alone', async () => {
-  expectTypeOf<InferWire<typeof user, 1>>().toEqualTypeOf<
-    Omit<{ fullName: string }, 'fullName'> & Record<'name', string>
-  >();
+  expectTypeOf<InferWire<typeof user, 1>>().toEqualTypeOf<{ name: string }>();
   const app = new StandardOpenAPIHono({ plugins: [apiVersioning(versions, { requireVersion: true })] });
   const child = new StandardOpenAPIHono();
   child.openapi(
@@ -212,22 +210,14 @@ test('documents a migrated stream without reading the producer response', async 
 test('uses the same child contracts for backup streams, JSON and documentation', async () => {
   const plugin = apiVersioning(versions);
   const app = new StandardOpenAPIHono({ plugins: [plugin] });
-  const record = z.strictObject({ fullName: z.string() });
 
-  const parent = versions.model(
-    z.object({
+  const response = versions.model(
+    objectSchema({
       version: z.number(),
-      cards: z.array(record),
-      collections: z.array(record),
-      wishlist: z.array(record).optional(),
+      cards: arraySchema(user.response),
+      collections: arraySchema(current.response),
     }),
-  );
-
-  const response = parent.responseWithItems({
-    cards: user.response,
-    collections: current.response,
-    wishlist: user.response,
-  });
+  ).response;
 
   const stream = jsonStream(response);
   const body = { version: 1, cards: [{ fullName: 'Ada' }], collections: [{ fullName: 'Unfiled' }] };
@@ -264,6 +254,65 @@ test('uses the same child contracts for backup streams, JSON and documentation',
   const options = { libraryOptions: { apiVersion: 1 } };
   expect(await response['~standard'].validate(body, options)).toEqual({ value: legacy });
   expect(await response['~standard'].validate(null, options)).toHaveProperty('issues');
-  expect(() => user.responseWithItems({})).toThrow(expect.objectContaining({ kind: 'configuration' }));
-  expect(() => parent.responseWithItems({ cards: record })).toThrow(expect.objectContaining({ kind: 'configuration' }));
+});
+
+test('keeps three concurrent versions of nested JSON, streams and documents aligned', async () => {
+  const history = defineVersions({ versions: [{ id: 1 }, { id: 2 }, { id: 3 }] });
+  const plugin = apiVersioning(history);
+  const app = new StandardOpenAPIHono({ plugins: [plugin] });
+
+  const name = history.model(z.object({ current: z.string().overwrite(v => v + '!') }), {
+    2: { rename: { from: 'old', to: 'middle' } },
+    3: { rename: { from: 'middle', to: 'current' } },
+  });
+
+  const row = objectSchema({ user: name.response });
+  const page = history.model(objectSchema({ rows: arraySchema(row), owner: name.response }));
+  const stream = jsonStream(page.response);
+  const body = { rows: [{ user: { current: 'Ada' } }], owner: { current: 'Lin' } };
+  app.openapi(
+    {
+      method: 'get',
+      path: '/json',
+      responses: { 200: { description: 'page', content: { 'application/json': { schema: page.response } } } },
+    },
+    c => c.json(body, 200),
+  );
+  app.openapi(
+    {
+      method: 'get',
+      path: '/stream',
+      responses: { 200: { description: 'page', content: { 'application/json': { schema: stream.schema } } } },
+    },
+    c => stream.sendFields(c, body, 200),
+  );
+  await Promise.all(
+    ([1, 2, 3] as const).map(async id => {
+      const field = ['old', 'middle', 'current'][id - 1] ?? '';
+      const suffix = id === 3 ? '' : '!';
+
+      for (const path of ['/json', '/stream']) {
+        const result = await app.request(path, { headers: { 'X-API-Version': String(id) } });
+        expect(await result.json()).toEqual({
+          rows: [{ user: { [field]: 'Ada' + suffix } }],
+          owner: { [field]: 'Lin' + suffix },
+        });
+        const doc = plugin.getDocument(app, { openapi: '3.1.1', info: { title: 'Pages' } }, { version: id });
+        expect(doc.paths?.[path]?.get?.responses).toMatchObject({
+          200: {
+            content: {
+              'application/json': {
+                schema: {
+                  properties: {
+                    owner: { required: [field] },
+                    rows: { items: { properties: { user: { required: [field] } } } },
+                  },
+                },
+              },
+            },
+          },
+        });
+      }
+    }),
+  );
 });

@@ -44,7 +44,7 @@ test.each(['defineModel', 'versions.model'])(
 
     try {
       expect(suggestions('|')).toEqual(['2', '3']);
-      expect(suggestions('2:{|}')?.sort()).toEqual(['add', 'change', 'rename']);
+      expect(suggestions('2:{|}')?.sort()).toEqual(['add', 'change', 'rename', 'steps']);
       expect(suggestions("3:{add:{field:'|'}}")?.sort()).toEqual(['currency', 'market_price']);
       expect(suggestions("2:{rename:{from:'price',to:'|'}}")).toEqual(
         expect.arrayContaining(['market_price', 'currency']),

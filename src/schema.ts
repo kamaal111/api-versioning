@@ -97,7 +97,8 @@ export function record(value: Raw): value is Document {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-const unsupported = 'Supply previousSchema for contracts beyond strict, required primitive fields';
+export const responses = new WeakMap<Schema, { source: Schema; active: Set<number>; ids: Set<number> }>();
+const unsupported = 'Supply previousSchema for unsupported object constraints';
 
 function isString(value: Raw): value is string {
   return typeof value === 'string';
@@ -111,72 +112,73 @@ function validDefault(type: Raw, value: Raw) {
   );
 }
 
-export function derive(current: Documented, step: Simple): JSONSpec.Converter {
+export function derive(current: Documented, step: Simple, apiVersion: number): JSONSpec.Converter {
   const json = current['~standard'].jsonSchema;
 
   if (!json) {
     return invalid(unsupported);
   }
 
-  const options = { target: 'draft-2020-12' } as const;
-  const doc = json.input(options);
-  const fields = doc.properties;
+  const options = { target: 'draft-2020-12', libraryOptions: { apiVersion } } as const;
 
-  if (
-    JSON.stringify(doc) !== JSON.stringify(json.output(options)) ||
-    doc.type !== 'object' ||
-    doc.additionalProperties !== false ||
-    !record(fields) ||
-    !Array.isArray(doc.required) ||
-    Object.keys(doc).some(k => !['$schema', 'type', 'properties', 'required', 'additionalProperties'].includes(k))
-  ) {
-    return invalid(unsupported);
-  }
+  function convert(doc: Document) {
+    const fields = doc.properties;
 
-  const properties = new Map<string, Document>();
-
-  for (const [key, field] of Object.entries(fields)) {
     if (
-      !doc.required.includes(key) ||
-      !record(field) ||
-      Object.keys(field).length !== 1 ||
-      !['string', 'number', 'boolean'].includes(String(field.type))
+      doc.type !== 'object' ||
+      !record(fields) ||
+      Object.keys(doc).some(k => {
+        return ![
+          '$schema',
+          'type',
+          'properties',
+          'required',
+          'additionalProperties',
+          'description',
+          'title',
+          'examples',
+          'example',
+        ].includes(k);
+      })
     ) {
       return invalid(unsupported);
     }
 
-    properties.set(key, field);
-  }
+    const properties = new Map(Object.entries(fields));
+    const required = new Set(Array.isArray(doc.required) ? doc.required : []);
 
-  if (step.kind === Kind.rename) {
-    const field = properties.get(step.to);
+    if (step.kind === Kind.rename) {
+      const field = properties.get(step.to);
 
-    if (!field || properties.has(step.from)) {
-      return invalid('Unknown or colliding rename');
+      if (!field || properties.has(step.from)) {
+        return invalid(
+          'Unknown or colliding rename' + ' in version ' + apiVersion + ': ' + step.from + ' -> ' + step.to,
+        );
+      }
+
+      properties.set(step.from, field);
+      properties.delete(step.to);
+
+      if (required.delete(step.to)) {
+        required.add(step.from);
+      }
+    } else {
+      const field = properties.get(step.field);
+
+      if (!record(field) || !validDefault(field.type, step.requestDefault)) {
+        return invalid('Invalid field or request default in version ' + apiVersion + ': ' + step.field);
+      }
+
+      properties.delete(step.field);
+      required.delete(step.field);
     }
 
-    properties.set(step.from, field);
-    properties.delete(step.to);
-  } else {
-    const field = properties.get(step.field);
+    const { example: _example, examples: _examples, ...base } = doc;
 
-    if (!field || !validDefault(field.type, step.requestDefault)) {
-      return invalid('Invalid field or request default');
-    }
-
-    properties.delete(step.field);
+    return { ...base, properties: Object.fromEntries(properties), required: [...required] };
   }
 
-  const required = [...properties.keys()];
+  convert(json.input(options));
 
-  function convert() {
-    return {
-      type: 'object',
-      properties: structuredClone(Object.fromEntries(properties)),
-      required: [...required],
-      additionalProperties: false,
-    };
-  }
-
-  return { input: convert, output: convert };
+  return { input: opts => convert(json.input(opts)), output: opts => convert(json.output(opts)) };
 }

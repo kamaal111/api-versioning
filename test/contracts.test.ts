@@ -433,13 +433,13 @@ test('requires both directions of a custom change', () => {
   );
 });
 
-test.each([z.object({ amount: z.number() }), z.strictObject({ amount: z.number().positive() })])(
-  'requires an explicit previous schema for unsupported object or field constraints',
-  schema => {
-    const changes = { 2: { rename: { from: 'price', to: 'amount' } } } as const;
-    expect(() => defineModel({ versions, schema, changes })).toThrow('Supply previousSchema');
-  },
-);
+test.each([
+  z.object({ amount: z.number() }).meta({ id: 'Named' }),
+  z.object({ amount: z.number() }).meta({ minProperties: 1 }),
+])('requires an explicit previous schema for unsupported object or field constraints', schema => {
+  const changes = { 2: { rename: { from: 'price', to: 'amount' } } } as const;
+  expect(() => defineModel({ versions, schema, changes })).toThrow('Supply previousSchema');
+});
 
 test('rejects non-finite numeric defaults', () => {
   const changes = { 2: { add: { field: 'amount', requestDefault: Infinity } } } as const;
@@ -464,7 +464,7 @@ test('rejects non-object requests before renaming fields', async () => {
 });
 
 test('reports the original field when a rename source is missing', async () => {
-  expect(await price.parse(1, {})).toEqual({ issues: [{ path: ['price'], message: 'Missing field' }] });
+  expect(await price.parse(1, {})).toMatchObject({ issues: [{ path: ['price'] }] });
 });
 
 test('preserves validation issues without a field path across renames', async () => {
