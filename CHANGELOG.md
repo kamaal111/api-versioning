@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.6.0](https://github.com/kamaal111/api-versioning/compare/0.5.0...0.6.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* The OpenAPI plugin requires hono-standard-openapi ^0.6.0. Unchanged responses skip output validation. Validate in the handler if validation is required independently of migration.
+
+### Features
+
+* version OpenAPI contracts automatically ([2f1ad7c](https://github.com/kamaal111/api-versioning/commit/2f1ad7c779408b251b47d94d7ff64a2972143ee04ae91cf3fe8ab69ab3452470))
+
 ## [0.5.0](https://github.com/kamaal111/api-versioning/compare/0.4.0...0.5.0) (2026-12-30)
 
 
