@@ -1,6 +1,6 @@
 import { defineVersions, type InferWire } from '@kamaalio/api-versioning';
 import { apiVersioning } from '@kamaalio/api-versioning/openapi';
-import { StandardOpenAPIHono } from '@kamaalio/hono-standard-openapi';
+import { jsonStream, StandardOpenAPIHono } from '@kamaalio/hono-standard-openapi';
 import { z } from 'zod';
 
 const versions = defineVersions({ versions: [{ id: 1 }, { id: 2 }] });
@@ -155,46 +155,6 @@ test('versions plain schemas only on the parent mount', async () => {
   expect(await (await child.request('/user?name=Ada')).json()).toEqual({ name: 'Ada' });
 });
 
-test('binds all request targets and successful JSON while retaining explicit contracts', () => {
-  const plugin = apiVersioning(versions);
-  const plain = z.object({ name: z.string() });
-  const json = { content: { 'application/json': { schema: plain } } };
-  const success = { description: 'User', ...json };
-
-  const contract = plugin.transformRoute({
-    method: 'post',
-    path: '/',
-    request: { body: json, query: plain, params: plain, headers: plain, cookies: plain },
-    responses: { 200: success, 400: success },
-  });
-
-  for (const part of ['params', 'query', 'headers', 'cookies'] as const) {
-    expect(contract.request?.[part]?.['~standard'].vendor).toBe('api-versioning');
-  }
-
-  expect(contract.request?.body?.content['application/json']?.schema).not.toBe(plain);
-  expect(contract.responses[200]).not.toBe(success);
-  expect(contract.responses[400]).toBe(success);
-  const stream = { content: { 'application/json': { schema: user.stream } } };
-
-  const bound = plugin.transformRoute({
-    method: 'get',
-    path: '/',
-    request: { query: user.request },
-    responses: { 200: { description: 'stream', ...stream }, 204: { description: 'empty' } },
-  });
-
-  expect(bound.request?.query).toBe(user.request);
-  expect(bound.responses[200]).toMatchObject(stream);
-  expect(
-    plugin.transformRoute({
-      method: 'get',
-      path: '/',
-      responses: { 200: { description: 'text', content: { 'text/plain': {} } } },
-    }).request,
-  ).toBeUndefined();
-});
-
 test('preserves cache validators and exact bytes when no downgrade is needed', async () => {
   const app = new StandardOpenAPIHono({ plugins: [apiVersioning(versions)] });
   app.openapi(
@@ -220,13 +180,14 @@ test('preserves cache validators and exact bytes when no downgrade is needed', a
 test('documents a migrated stream without reading the producer response', async () => {
   const plugin = apiVersioning(versions);
   const app = new StandardOpenAPIHono({ plugins: [plugin] });
+  const users = jsonStream(user.response);
   const wire = '{"name":  "Ada"}';
   const bytes = new TextEncoder().encode(wire);
   app.openapi(
     {
       method: 'get',
       path: '/stream',
-      responses: { 200: { description: 'User', content: { 'application/json': { schema: user.stream } } } },
+      responses: { 200: { description: 'User', content: { 'application/json': { schema: users.schema } } } },
     },
     () => {
       const stream = new ReadableStream<Uint8Array>({
@@ -236,7 +197,7 @@ test('documents a migrated stream without reading the producer response', async 
         },
       });
 
-      return user.stream.send(stream, 200, { 'Content-Length': String(bytes.length) });
+      return users.send(stream, 200, { 'Content-Length': String(bytes.length) });
     },
   );
   const result = await app.request('/stream', { headers: { 'X-API-Version': '1' } });

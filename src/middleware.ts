@@ -168,7 +168,7 @@ export function versionedResponse(schema: StandardSchemaV1, hook?: ResponseError
 }
 
 /** Convert the completed JSON body and clear stale entity headers when its bytes change. */
-export async function convertResponse<E extends Env<Version>>(
+async function convertResponse<E extends Env<Version>>(
   c: Context<E>,
   schema: StandardSchemaV1,
   hook?: ResponseErrorHook,
@@ -185,24 +185,21 @@ export async function convertResponse<E extends Env<Version>>(
 
   const original = new Uint8Array(await response.arrayBuffer());
   const value: unknown = JSON.parse(new TextDecoder().decode(original));
-  const result = await schema['~standard'].validate(value, validationOptions(c));
 
-  if (result.issues) {
+  const converted = await convertValue(c, schema, value, hook).catch(error => {
     clearBodyHeaders(response);
 
-    const handle: ResponseErrorHook | undefined = hook ?? c.get('apiVersionResponseHook');
-    const replacement = await handle?.({ success: false, target: 'response', data: value, error: result.issues }, c);
+    throw error;
+  });
 
-    if (replacement) {
-      c.res = replacement;
+  if (converted instanceof Response) {
+    clearBodyHeaders(response);
+    c.res = converted;
 
-      return;
-    }
-
-    throw new HTTPException(500, { message: 'Invalid versioned response', cause: result.issues });
+    return;
   }
 
-  const serialized = JSON.stringify(result.value);
+  const serialized = JSON.stringify(converted);
 
   if (serialized === undefined) {
     clearBodyHeaders(response);
@@ -226,4 +223,27 @@ export async function convertResponse<E extends Env<Version>>(
 function clearBodyHeaders(response: Response) {
   response.headers.delete('content-length');
   response.headers.delete('etag');
+}
+
+/** Share migration and failure handling between Hono middleware and the OpenAPI plugin. */
+export async function convertValue<E extends Env<Version>>(
+  c: Context<E>,
+  schema: StandardSchemaV1,
+  value: StandardSchemaV1.InferInput<StandardSchemaV1>,
+  hook?: ResponseErrorHook,
+) {
+  const result = await schema['~standard'].validate(value, validationOptions(c));
+
+  if (!result.issues) {
+    return result.value;
+  }
+
+  const handle: ResponseErrorHook | undefined = hook ?? c.get('apiVersionResponseHook');
+  const replacement = await handle?.({ success: false, target: 'response', data: value, error: result.issues }, c);
+
+  if (replacement) {
+    return replacement;
+  }
+
+  throw new HTTPException(500, { message: 'Invalid versioned response', cause: result.issues });
 }
