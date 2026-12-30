@@ -1,2 +1,2 @@
 minimumReleaseAgeExclude:
-  - '@kamaalio/hono-standard-openapi@0.6.0'
+  - '@kamaalio/hono-standard-openapi@0.7.0'

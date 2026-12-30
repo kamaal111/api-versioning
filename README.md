@@ -99,7 +99,7 @@ Hooks run only on response validation failures. They can return a response synch
 [Hono Standard OpenAPI](https://github.com/kamaal111/hono-standard-openapi) is an optional peer dependency. Only the `/openapi` plugin needs it.
 
 ```sh
-pnpm add hono@^5 @kamaalio/hono-standard-openapi@^0.6.0
+pnpm add hono@^5 @kamaalio/hono-standard-openapi@^0.7.0
 ```
 
 Register the plugin once on the parent router. It versions JSON bodies, parameters, headers, cookies and successful JSON responses on every OpenAPI route, including mounted children.
@@ -144,11 +144,15 @@ If a parent already sets `c.get('apiVersion')`, use `apiVersioning(versions, { n
 
 ### Streaming JSON
 
-Use `user.stream` as the response schema to document each version while your producer writes the selected format. The plugin leaves the stream untouched.
+Wrap the response schema with `jsonStream` from Hono Standard OpenAPI. Declare `users.schema` on the route and have the producer write the selected representation.
 
 ```ts
-const version = c.get('apiVersion').id;
-return user.stream.send(streamUsers(version), 200);
+import { jsonStream } from '@kamaalio/hono-standard-openapi';
+
+const users = jsonStream(user.response);
+
+// In the handler
+return users.send(streamUsers(c.get('apiVersion').id), 200);
 ```
 
 ### Versioned OpenAPI documents

@@ -1,64 +1,12 @@
 import type { OpenAPIPlugin } from '@kamaalio/hono-standard-openapi';
-import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { matchedRoutes } from 'hono/route';
 
 import { documents, type Documents } from './documents.ts';
 import { invalid } from './failure.ts';
-import { convertResponse, validationOptions, versioning, type VersionEnv, type VersionOptions } from './middleware.ts';
+import { convertValue, validationOptions, versioning, type VersionEnv, type VersionOptions } from './middleware.ts';
 import { responseSchemas } from './model.ts';
 import type { Active, defineVersions, Version } from './registry.ts';
 import { versionedSchemas } from './schema.ts';
-
-type Transform = NonNullable<OpenAPIPlugin['transformRoute']>;
-
-type Route = Parameters<Transform>[0];
-
-type Content = NonNullable<NonNullable<Route['request']>['body']>['content'];
-
-const success = /^2\d\d$/;
-
-function transform<H extends readonly Version[]>(versions: ReturnType<typeof defineVersions<H>>): Transform {
-  function json(content: Content, direction: 'request' | 'response') {
-    const media = content['application/json'];
-    const schema = media?.schema;
-
-    if (!schema || !('~standard' in schema) || versionedSchemas.has(schema)) {
-      return content;
-    }
-
-    return { ...content, 'application/json': { ...media, schema: versions.model(schema)[direction] } };
-  }
-
-  return route => {
-    const responses = { ...route.responses };
-
-    for (const [status, response] of Object.entries(responses)) {
-      if (success.test(status) && 'content' in response && response.content) {
-        responses[status] = { ...response, content: json(response.content, 'response') };
-      }
-    }
-
-    if (!route.request) {
-      return { responses };
-    }
-
-    const request = { ...route.request };
-
-    for (const key of ['params', 'query', 'headers', 'cookies'] as const) {
-      const schema = request[key];
-
-      if (schema && !versionedSchemas.has(schema)) {
-        request[key] = versions.model(schema).request;
-      }
-    }
-
-    if (request.body) {
-      request.body = { ...request.body, content: json(request.body.content, 'request') };
-    }
-
-    return { request, responses };
-  };
-}
 
 /**
  * Select the request version and convert successful JSON responses on this app and its mounted routes.
@@ -88,7 +36,7 @@ export function apiVersioning<
     /** Exact public request paths that use the default contract without version headers. */
     exclude?: readonly string[];
   },
-): OpenAPIPlugin<E> & { transformRoute: Transform } & Documents<Active<H[number]>['id']> {
+): OpenAPIPlugin<E> & Documents<Active<H[number]>['id']> {
   const handlers = new Set<object>();
 
   const negotiate =
@@ -128,38 +76,13 @@ export function apiVersioning<
       return next();
     },
     validationOptions,
-    transformRoute: transform(versions),
-    routeMiddleware(route) {
-      const schemas = new Map<number, { schema: StandardSchemaV1; migrations: ReadonlySet<number> }>();
-
-      for (const [status, response] of Object.entries(route.responses)) {
-        if (!success.test(status) || !('content' in response)) {
-          continue;
-        }
-
-        const schema = response.content?.['application/json']?.schema;
-
-        if (schema && '~standard' in schema) {
-          const migrations = responseSchemas.get(schema);
-
-          if (migrations?.size) {
-            schemas.set(Number(status), { schema, migrations });
-          }
-        }
+    transformSchema(schema, context) {
+      return versionedSchemas.has(schema) ? schema : versions.model(schema)[context.direction];
+    },
+    transformResponse(schema, c) {
+      if (responseSchemas.get(schema)?.has(c.get('apiVersion').id)) {
+        return value => convertValue(c, schema, value);
       }
-
-      if (!schemas.size) {
-        return;
-      }
-
-      return async (c, next) => {
-        await next();
-        const contract = schemas.get(c.res.status);
-
-        if (contract?.migrations.has(c.get('apiVersion').id)) {
-          await convertResponse(c, contract.schema);
-        }
-      };
     },
   };
 }
