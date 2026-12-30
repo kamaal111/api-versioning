@@ -125,8 +125,125 @@ test('keeps negotiated headers on errors and delegates invalid output to the res
   expect(denied.status).toBe(401);
   expect(denied.headers.get('X-API-Version')).toBe('2');
 
-  const invalid = await app.request('/invalid');
+  const invalid = await app.request('/invalid', { headers: { 'X-API-Version': '1' } });
 
   expect(invalid.status).toBe(500);
   expect(await invalid.json()).toEqual({ error: 'invalid' });
+});
+
+test('versions plain schemas only on the parent mount', async () => {
+  const child = new StandardOpenAPIHono();
+  const schema = z.object({ name: z.string() });
+  const content = { 'application/json': { schema } };
+  child.openapi(
+    { method: 'get', path: '/user', request: { query: schema }, responses: { 200: { description: 'User', content } } },
+    c => c.json(c.req.valid('query'), 200),
+  );
+
+  const app = new StandardOpenAPIHono({ plugins: [apiVersioning(versions)] }).route('/api', child);
+  const wrapped = { '~standard': { vendor: 'api-versioning' } };
+
+  expect(app.openAPIRegistry.definitions).toMatchObject([
+    {
+      route: {
+        request: { query: wrapped },
+        responses: { 200: { content: { 'application/json': { schema: wrapped } } } },
+      },
+    },
+  ]);
+  expect(await (await app.request('/api/user?name=Ada')).json()).toEqual({ name: 'Ada' });
+  expect(await (await child.request('/user?name=Ada')).json()).toEqual({ name: 'Ada' });
+});
+
+test('binds all request targets and successful JSON while retaining explicit contracts', () => {
+  const plugin = apiVersioning(versions);
+  const plain = z.object({ name: z.string() });
+  const json = { content: { 'application/json': { schema: plain } } };
+  const success = { description: 'User', ...json };
+
+  const contract = plugin.transformRoute({
+    method: 'post',
+    path: '/',
+    request: { body: json, query: plain, params: plain, headers: plain, cookies: plain },
+    responses: { 200: success, 400: success },
+  });
+
+  for (const part of ['params', 'query', 'headers', 'cookies'] as const) {
+    expect(contract.request?.[part]?.['~standard'].vendor).toBe('api-versioning');
+  }
+
+  expect(contract.request?.body?.content['application/json']?.schema).not.toBe(plain);
+  expect(contract.responses[200]).not.toBe(success);
+  expect(contract.responses[400]).toBe(success);
+  const stream = { content: { 'application/json': { schema: user.stream } } };
+
+  const bound = plugin.transformRoute({
+    method: 'get',
+    path: '/',
+    request: { query: user.request },
+    responses: { 200: { description: 'stream', ...stream }, 204: { description: 'empty' } },
+  });
+
+  expect(bound.request?.query).toBe(user.request);
+  expect(bound.responses[200]).toMatchObject(stream);
+  expect(
+    plugin.transformRoute({
+      method: 'get',
+      path: '/',
+      responses: { 200: { description: 'text', content: { 'text/plain': {} } } },
+    }).request,
+  ).toBeUndefined();
+});
+
+test('preserves cache validators and exact bytes when no downgrade is needed', async () => {
+  const app = new StandardOpenAPIHono({ plugins: [apiVersioning(versions)] });
+  app.openapi(
+    {
+      method: 'get',
+      path: '/cached',
+      responses: { 200: { description: 'User', content: { 'application/json': { schema: user.response } } } },
+    },
+    c => {
+      c.header('ETag', '"user"');
+
+      return c.json({ fullName: 'Ada' }, 200);
+    },
+  );
+  const latest = await app.request('/cached');
+  expect(latest.headers.get('etag')).toBe('"user"');
+  expect(await latest.text()).toBe('{"fullName":"Ada"}');
+  const old = await app.request('/cached', { headers: { 'X-API-Version': '1' } });
+  expect(old.headers.has('etag')).toBe(false);
+  expect(await old.json()).toEqual({ name: 'Ada' });
+});
+
+test('documents a migrated stream without reading the producer response', async () => {
+  const plugin = apiVersioning(versions);
+  const app = new StandardOpenAPIHono({ plugins: [plugin] });
+  const wire = '{"name":  "Ada"}';
+  const bytes = new TextEncoder().encode(wire);
+  app.openapi(
+    {
+      method: 'get',
+      path: '/stream',
+      responses: { 200: { description: 'User', content: { 'application/json': { schema: user.stream } } } },
+    },
+    () => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(bytes);
+          controller.close();
+        },
+      });
+
+      return user.stream.send(stream, 200, { 'Content-Length': String(bytes.length) });
+    },
+  );
+  const result = await app.request('/stream', { headers: { 'X-API-Version': '1' } });
+  expect(result.headers.get('Content-Length')).toBe(String(bytes.length));
+  expect(await result.text()).toBe(wire);
+  const doc = plugin.getDocument(app, { openapi: '3.1.1', info: { title: 'Users' } }, { version: 1 });
+  expect(doc.paths?.['/stream']?.get?.responses).toMatchObject({
+    200: { content: { 'application/json': { schema: { required: ['name'] } } } },
+  });
 });

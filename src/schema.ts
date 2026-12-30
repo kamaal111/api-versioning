@@ -58,11 +58,14 @@ function converter(schema: Documented) {
   return json;
 }
 
+/** Recognize explicit model contracts without relying on schema vendor strings. */
+export const versionedSchemas = new WeakSet<Schema>();
+
 export function createStandardSchema<I, O>(options: {
   validate: Schema<I, O>['~standard']['validate'];
   jsonSchema: JSONSpec.Converter;
 }): Schema<I, O> & JSONSpec<I, O> {
-  return {
+  const schema: Schema<I, O> & JSONSpec<I, O> = {
     '~standard': {
       version: 1,
       vendor: 'api-versioning',
@@ -70,6 +73,10 @@ export function createStandardSchema<I, O>(options: {
       jsonSchema: options.jsonSchema,
     },
   };
+
+  versionedSchemas.add(schema);
+
+  return schema;
 }
 
 export function wrapper<I, O>(

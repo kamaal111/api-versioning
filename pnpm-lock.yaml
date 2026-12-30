@@ -193,8 +193,8 @@ importers:
         specifier: ^0.15.0
         version: 0.15.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)
       '@kamaalio/hono-standard-openapi':
-        specifier: ^0.5.0
-        version: 0.5.0(@standard-schema/spec@1.1.0)(hono@5.0.6)(js-yaml@5.6.2)
+        specifier: ^0.6.0
+        version: 0.6.0(@standard-schema/spec@1.1.0)(hono@5.0.6)(js-yaml@5.6.2)
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -352,8 +352,8 @@ packages:
   '@kamaal111/oxlint-plugin-anti-slop@0.0.5':
     resolution: {integrity: sha512-IRBiDRvXQilyF2rUe4YcSqwhVyOuf0/7H8cpJzyumogcUXu9bU2lENIToHpahnQBtZBkF/PcKOvJaKAwEiAjvg==}
 
-  '@kamaalio/hono-standard-openapi@0.5.0':
-    resolution: {integrity: sha512-yq0boXKzHSSostLt5+nvd2sOQqmSOX1OqipZ96+noUfuO3Tqv7EiZ9d24JTCTgC34c5hdBraaIBsM+vH77Jz7w==}
+  '@kamaalio/hono-standard-openapi@0.6.0':
+    resolution: {integrity: sha512-5ASAWJA5AfbnHGZSXvqs2MoGyr7JlyQixYV5r6XGaN1Ait0arGq05kfgf1HVFlNHrM44IIN3jTnQcFZcpKmaaw==}
     peerDependencies:
       hono: ^4.11.2 || ^5.0.0
       js-yaml: ^5.6.2
@@ -2175,7 +2175,7 @@ snapshots:
     dependencies:
       '@oxlint/plugins': 1.78.0
 
-  '@kamaalio/hono-standard-openapi@0.5.0(@standard-schema/spec@1.1.0)(hono@5.0.6)(js-yaml@5.6.2)':
+  '@kamaalio/hono-standard-openapi@0.6.0(@standard-schema/spec@1.1.0)(hono@5.0.6)(js-yaml@5.6.2)':
     dependencies:
       '@hono/standard-validator': 0.4.3(@standard-schema/spec@1.1.0)(hono@5.0.6)
       hono: 5.0.6
