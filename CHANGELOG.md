@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.0](https://github.com/kamaal111/api-versioning/compare/0.6.0...0.7.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* The OpenAPI integration requires Hono Standard OpenAPI ^0.7.0. Replace model.stream with jsonStream(model.response) and use its schema and send method.
+
+### Features
+
+* delegate OpenAPI schema traversal and JSON responses ([c4eee48](https://github.com/kamaal111/api-versioning/commit/c4eee480a96a28f9245b20d3fc40e35957fa3373f24922dd75faa4de4154f971))
+
 ## [0.6.0](https://github.com/kamaal111/api-versioning/compare/0.5.0...0.6.0) (2026-12-30)
 
 
