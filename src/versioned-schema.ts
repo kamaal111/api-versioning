@@ -102,6 +102,10 @@ function downgrade(value: Raw, step: Simple) {
   return { ...rest, [step.from]: field };
 }
 
+function convert(value: Raw, map: (input: Raw) => Raw): Raw {
+  return value instanceof Promise ? value.then(map) : map(value);
+}
+
 export function createVersionedSchema(schema: Schema, change?: { next: Plan; step: Step; apiVersion: number }): Plan {
   if (!change) {
     const current = wrapper(schema, schema, (value, options) => schema['~standard'].validate(value, options));
@@ -125,12 +129,18 @@ export function createVersionedSchema(schema: Schema, change?: { next: Plan; ste
         return parsed;
       }
 
-      return next.request['~standard'].validate(step.upgrade(structuredClone(parsed.value)), options);
+      return next.request['~standard'].validate(await step.upgrade(structuredClone(parsed.value)), options);
     });
 
-    const toWire = (value: Raw) => step.downgrade(structuredClone(next.toWire(value)));
+    const toWire = (value: Raw) => convert(next.toWire(value), input => step.downgrade(structuredClone(input)));
 
-    const response = wrapper(schema, wire, (value, options) => wire['~standard'].validate(toWire(value), options));
+    const response = wrapper(schema, wire, (value, options) => {
+      const output = toWire(value);
+
+      return output instanceof Promise
+        ? output.then(input => wire['~standard'].validate(input, options))
+        : wire['~standard'].validate(output, options);
+    });
 
     return { wire, request, response, toWire };
   }
@@ -152,7 +162,7 @@ export function createVersionedSchema(schema: Schema, change?: { next: Plan; ste
     return parsed.issues ? parsed : { value: downgrade(parsed.value, step) };
   });
 
-  return { wire, request, response, toWire: value => downgrade(next.toWire(value), step) };
+  return { wire, request, response, toWire: value => convert(next.toWire(value), input => downgrade(input, step)) };
 }
 
 export function selectVersion<Live extends number, I, O>(
