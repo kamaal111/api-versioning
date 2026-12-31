@@ -195,3 +195,33 @@ test('generates migration notes for a client upgrading from v1 to v5', () => {
   expectTypeOf<InferWire<typeof user, 1>>().toEqualTypeOf<{ name: string }>();
   expectTypeOf<InferModel<typeof user>>().toEqualTypeOf<{ fullName: string }>();
 });
+
+test('negotiated versions control refunds without publishing feature names', async () => {
+  const payments = defineVersions({
+    versions: [{ id: 1 }, { id: 3, features: ['automaticRefunds'] }, { id: 7 }],
+    default: 1,
+  });
+
+  const api = new Hono<VersionEnv<typeof payments>>();
+  api.use(versioning(payments));
+  api.post('/payments/cancel', c => {
+    return c.json({ refund: payments.hasFeature(c.get('apiVersion').id, 'automaticRefunds') });
+  });
+
+  for (const [id, refund] of [
+    [undefined, false],
+    ['1', false],
+    ['3', true],
+    ['7', true],
+  ] as const) {
+    const response = await api.request('/payments/cancel', {
+      method: 'POST',
+      headers: id ? { 'X-API-Version': id } : {},
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ refund });
+  }
+
+  expect(await (await api.request('/versions')).json()).toEqual({ default: 1, minimum: 1, latest: 7, required: false });
+});
