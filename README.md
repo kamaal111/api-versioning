@@ -98,6 +98,42 @@ Without a header, this example uses version 1 and returns `{ refund: false }`. A
 
 Each `features` array lists only new names. An empty array introduces nothing. Names are case-sensitive and matched exactly. Non-string, blank or repeated names raise `Failure.configuration`, as does a non-array declaration. Calling `hasFeature` with an unknown name or an unknown or retired ID raises the same failure. Only a known feature queried before its introduction returns `false`.
 
+## Test compatibility
+
+Use the quick start's `user` model in a Node.js test. The testing entry point works with any runner that awaits promises.
+
+```ts
+import test from 'node:test';
+import { defineVersions } from '@kamaalio/api-versioning';
+import { assertCompatibility } from '@kamaalio/api-versioning/testing';
+import { z } from 'zod';
+
+const versions = defineVersions({ versions: [{ id: 1 }, { id: 2 }] });
+const user = versions.model(z.strictObject({ fullName: z.string() }), {
+  2: { rename: { from: 'name', to: 'fullName' } },
+});
+
+test('keeps both user versions compatible', async () => {
+  await assertCompatibility(user, {
+    current: { fullName: 'Ada' },
+    versions: {
+      1: { request: { name: 'Ada' }, response: { name: 'Ada' } },
+      2: { request: { fullName: 'Ada' }, response: { fullName: 'Ada' } },
+    },
+  });
+});
+```
+
+Each request must upgrade to `current`. If an older request defaults a new field to false, set
+`parsed: { fullName: 'Ada', enabled: false }` on that version even when `current.enabled` is true.
+Each response is checked independently by serializing `current` and comparing the exact validated output.
+Use structured-cloneable inputs. Failures identify the version, direction and available field path.
+
+Run these tests and type-check the fixtures in CI. Add an example for every new active ID, even when
+the shape stays the same. Review expected values against the client contract before changing them.
+When retiring an ID, remove its fixture and keep its transformations for older clients. These checks
+cover only the examples you supply.
+
 ## Hono
 
 Install Hono with `pnpm add hono`. Reuse `versions` and `user` from the [quick start](#quick-start) and register the middleware before your routes. It reads `X-API-Version` and stores the selected version on the request context. `VersionEnv` gives `c.get('apiVersion')` the type of an active version in your registry.

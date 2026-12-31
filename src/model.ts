@@ -58,7 +58,7 @@ type Operation<T> = Documentation &
   (
     | { rename: { from: string; to: keyof T } }
     | { [K in keyof T]-?: { add: { field: K; requestDefault: T[K] } } }[keyof T]
-    | { change: Custom & { upgrade: (value: never) => T } }
+    | { change: Custom & { upgrade: (value: never) => T | Promise<T> } }
   );
 
 type Check<T, D> = [D] extends [never]
@@ -233,6 +233,8 @@ export function defineModel<
   }
 
   const model = {
+    /** Active versions in registry order. */
+    activeVersions: registry.activeVersions,
     /** Upgrade requests using the active ID in `libraryOptions.apiVersion`. */
     request,
     /** Convert responses using the active ID in `libraryOptions.apiVersion`. */

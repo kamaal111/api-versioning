@@ -34,8 +34,8 @@ export function add<const F extends string, const D>(options: { field: F; reques
  */
 export function change<S extends Schema, T>(options: {
   previousSchema: S;
-  upgrade: (value: Schema.InferOutput<S>) => T;
-  downgrade: (value: T) => Schema.InferInput<S>;
+  upgrade: (value: Schema.InferOutput<S>) => T | Promise<T>;
+  downgrade: (value: T) => Schema.InferInput<S> | Promise<Schema.InferInput<S>>;
 }) {
   return { change: { ...options, kind: Kind.custom } };
 }
