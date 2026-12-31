@@ -233,6 +233,8 @@ export async function rejectedTypes() {
   defineModel({ versions, schema, changes: { 2: { rename: { from: 'price', to: 'amunt' } } } });
   // @ts-expect-error invalid default
   defineModel({ versions, schema, changes: { 2: { add: { field: 'amount', requestDefault: '0' } } } });
+  // @ts-expect-error Operation descriptions must be strings.
+  versions.model(schema, { 2: { ...addAmount, description: 42 } });
 }
 
 test('keeps migrations through a retired intermediate version', async () => {

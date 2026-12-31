@@ -1,3 +1,4 @@
+import { changelogFor } from './changelog.ts';
 import { Failure, invalid } from './failure.ts';
 import { modelFactory } from './model.ts';
 
@@ -182,6 +183,8 @@ function registry<H extends readonly Version[]>(options: { versions: H; default?
   const discovery = Object.freeze({ default: defaultEntry.id, minimum: minimum.id, latest: latest.id });
 
   return Object.freeze({
+    /** List documented model operations after from through to, including retired versions. */
+    changelog: changelogFor<H[number]['id']>(byId),
     /** All registered entries in ascending order, including retired versions. */
     versions,
     /** Entries available to clients, in ascending order. */

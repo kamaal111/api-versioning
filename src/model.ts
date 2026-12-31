@@ -1,5 +1,6 @@
 import type { StandardJSONSchemaV1 as JSONSpec, StandardSchemaV1 as Schema } from '@standard-schema/spec';
 
+import { histories, type History } from './changelog.ts';
 import { invalid } from './failure.ts';
 import type { Active, Version } from './registry.ts';
 import { responses, add, rename, wrapper } from './schema.ts';
@@ -7,10 +8,13 @@ import { createVersionedSchema, selectVersion, type Step, type Custom } from './
 
 type Raw = Schema.InferInput<Schema>;
 
-type Declaration =
-  | { rename: { from: string; to: string } }
-  | { add: { field: string; requestDefault: Raw } }
-  | { change: Custom };
+interface Documentation {
+  /** Migration guidance included in the registry changelog. */
+  description?: string;
+}
+
+type Declaration = Documentation &
+  ({ rename: { from: string; to: string } } | { add: { field: string; requestDefault: Raw } } | { change: Custom });
 
 type Successor<H extends readonly Version[]> = H extends readonly [Version, ...infer Rest extends Version[]]
   ? Rest[number]['id']
@@ -50,10 +54,12 @@ type Wire<H, C, I, T, Parsed extends boolean = false> = H extends readonly [...i
 
 type Allowed<T> = Operation<T> | { steps: readonly [Operation<T>, ...Operation<T>[]] };
 
-type Operation<T> =
-  | { rename: { from: string; to: keyof T } }
-  | { [K in keyof T]-?: { add: { field: K; requestDefault: T[K] } } }[keyof T]
-  | { change: Custom & { upgrade: (value: never) => T } };
+type Operation<T> = Documentation &
+  (
+    | { rename: { from: string; to: keyof T } }
+    | { [K in keyof T]-?: { add: { field: K; requestDefault: T[K] } } }[keyof T]
+    | { change: Custom & { upgrade: (value: never) => T } }
+  );
 
 type Check<T, D> = [D] extends [never]
   ? unknown
@@ -152,6 +158,7 @@ export function defineModel<
 
   const { schema, versions: registry, changes = {} } = options;
   const lookup: Partial<Record<number, Declaration | { steps: readonly Declaration[] }>> = changes;
+  const history: History = new Map();
   const plans = new Map<number, ReturnType<typeof createVersionedSchema>>();
   const latest = createVersionedSchema(schema);
   let current = latest;
@@ -162,7 +169,15 @@ export function defineModel<
 
     if (input) {
       for (const operation of 'steps' in input ? input.steps : [input]) {
-        current = createVersionedSchema(schema, { next: current, step: compile(operation), apiVersion: id });
+        const step = compile(operation);
+
+        if (operation.description !== undefined) {
+          const notes = history.get(id) ?? [];
+          notes.push({ kind: step.kind, description: operation.description });
+          history.set(id, notes);
+        }
+
+        current = createVersionedSchema(schema, { next: current, step, apiVersion: id });
       }
     }
   }
@@ -217,7 +232,7 @@ export function defineModel<
     return Object.fromEntries(registry.versions.map(v => [v.id, schemaFor(v.id)]));
   }
 
-  return {
+  const model = {
     /** Upgrade requests using the active ID in `libraryOptions.apiVersion`. */
     request,
     /** Convert responses using the active ID in `libraryOptions.apiVersion`. */
@@ -235,4 +250,8 @@ export function defineModel<
     /** Validation schemas indexed by registered ID, including retired versions. */
     wireSchemas: Object.freeze(buildSchemas()),
   };
+
+  histories.set(model, history);
+
+  return model;
 }

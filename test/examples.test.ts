@@ -171,3 +171,27 @@ test('uses the default hook, lets routes override it and falls back to HTTPExcep
   expect(errors[0]).toBeInstanceOf(HTTPException);
   expect(errors[0]).toMatchObject({ status: 500, cause: expect.any(Array) });
 });
+
+test('generates migration notes for a client upgrading from v1 to v5', () => {
+  const versions = defineVersions({ versions: [{ id: 1 }, { id: 3 }, { id: 5 }] });
+
+  const user = versions.model(z.strictObject({ fullName: z.string() }), {
+    3: {
+      rename: { from: 'name', to: 'fullName' },
+      description: 'Send fullName instead of name and read fullName in responses.',
+    },
+  });
+
+  const entries = versions.changelog({ models: { User: user }, from: 1, to: 5 });
+
+  expect(entries).toStrictEqual([
+    {
+      version: 3,
+      model: 'User',
+      kind: 'rename',
+      description: 'Send fullName instead of name and read fullName in responses.',
+    },
+  ]);
+  expectTypeOf<InferWire<typeof user, 1>>().toEqualTypeOf<{ name: string }>();
+  expectTypeOf<InferModel<typeof user>>().toEqualTypeOf<{ fullName: string }>();
+});
