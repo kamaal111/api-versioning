@@ -1,6 +1,6 @@
 {
   "name": "@kamaalio/api-versioning",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Serve multiple API versions from one handler with Standard Schema.",
   "keywords": [
     "api",

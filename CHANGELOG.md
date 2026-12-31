@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.10.0](https://github.com/kamaal111/api-versioning/compare/0.9.1...0.10.0) (2026-12-31)
+
+
+### Features
+
+* check model compatibility across active API versions ([93c8d3f](https://github.com/kamaal111/api-versioning/commit/93c8d3f9acbc411977e8053f5cef3effa06d5c217f0ecb54a0704ecb7171b140)), closes [#31](https://github.com/kamaal111/api-versioning/issues/31)
+* generate changelogs for API version ranges ([ffcf786](https://github.com/kamaal111/api-versioning/commit/ffcf78697ac5759aa7026a7804c70abb57ddb79eafb7dbfc7d2320071fdd4aab)), closes [#29](https://github.com/kamaal111/api-versioning/issues/29)
+* support cumulative named behaviors in version registries ([7192c1c](https://github.com/kamaal111/api-versioning/commit/7192c1c63ee0bd68ee8690fa8d6eb4be8cec96667565af34572293d363f5604e)), closes [#30](https://github.com/kamaal111/api-versioning/issues/30)
+
 ## [0.9.1](https://github.com/kamaal111/api-versioning/compare/0.9.0...0.9.1) (2026-12-30)
 
 
