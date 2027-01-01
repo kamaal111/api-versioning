@@ -297,7 +297,30 @@ V1 can call `/sync/status`. It receives a 404 for `/sync/bootstrap` before route
 
 Both bounds are optional. `since` includes the given ID and `until` excludes it. For example, `{ since: 2, until: 3 }` exposes bootstrap only in V2. Bounds must be registered IDs and can refer to retired versions. Unknown bounds and empty or reversed ranges throw a configuration error at registration.
 
-Use the parent plugin's helper on mounted child routes too. With `negotiation: false`, the guard uses the active version selected upstream. Header negotiation still runs before route availability.
+You can also mount versioned routes on child routers. With `negotiation: false`, the guard uses the active version selected upstream. Header negotiation still runs before route availability.
+
+#### Static route definitions
+
+Use `createVersionedRoute(versions)` to define routes at module scope. Apps using the same registry can share the builder and route definitions. Create a fresh plugin inside each app factory so each app tracks its own document handlers.
+
+```ts
+import { apiVersioning, createVersionedRoute } from '@kamaalio/api-versioning/openapi';
+
+const versionedRoute = createVersionedRoute(versions);
+export const bootstrap = versionedRoute({
+  method: 'get',
+  path: '/sync/bootstrap',
+  since: 2,
+  responses: { 200: { description: 'OK' } },
+});
+
+export function createApp() {
+  const plugin = apiVersioning(versions);
+  const app = new StandardOpenAPIHono({ plugins: [plugin] });
+  app.openapi(bootstrap, c => c.text('bootstrap', 200));
+  return app;
+}
+```
 
 ### Versioned OpenAPI documents
 

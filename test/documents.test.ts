@@ -144,3 +144,18 @@ test('excludes exact public paths while keeping neighboring requests protected',
   expect(res.headers.has('X-API-Version')).toBe(false);
   expect((await app.request('/keys/private')).status).toBe(400);
 });
+
+test('only exempts document handlers registered by the app’s own plugin', async () => {
+  const first = fixture(false);
+  const second = fixture(false);
+  first.plugin.documents(first.app, config).mount(second.app, '/foreign');
+
+  for (const { app, plugin } of [first, second]) {
+    plugin.documents(app, config).mount(app, '/docs');
+    expect((await app.request('/docs.json')).status).toBe(200);
+    expect((await app.request('/user')).status).toBe(400);
+  }
+
+  expect((await second.app.request('/foreign.json')).status).toBe(400);
+  expect((await second.app.request('/foreign.json', { headers: { 'X-API-Version': '1' } })).status).toBe(200);
+});

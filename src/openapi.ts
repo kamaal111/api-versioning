@@ -10,6 +10,16 @@ import type { Active, defineVersions, Version } from './registry.ts';
 import { versionedSchemas } from './schema.ts';
 
 /**
+ * Define static routes that can be shared by apps using the same version registry.
+ * Create a separate apiVersioning plugin for each app to isolate document handlers.
+ */
+export function createVersionedRoute<const H extends readonly Version[]>(
+  versions: ReturnType<typeof defineVersions<H>>,
+): ReturnType<typeof routes<H>> {
+  return routes<H>(versions.versions);
+}
+
+/**
  * Select the request version and convert successful JSON responses on this app and its mounted routes.
  * Plain schemas participate automatically. Declare model.request and model.response for migrations.
  *
@@ -48,7 +58,7 @@ export function apiVersioning<
 
   return {
     ...documents<H>(versions, handlers),
-    route: routes<H>(versions.versions),
+    route: createVersionedRoute(versions),
     name: 'api-versioning',
     async middleware(c, next) {
       // A later matching document must never exempt an earlier API handler.

@@ -1,6 +1,6 @@
 import { defineVersions, Failure } from '@kamaalio/api-versioning';
 import { versioning } from '@kamaalio/api-versioning/hono';
-import { apiVersioning } from '@kamaalio/api-versioning/openapi';
+import { apiVersioning, createVersionedRoute } from '@kamaalio/api-versioning/openapi';
 import { StandardOpenAPIHono } from '@kamaalio/hono-standard-openapi';
 import { Hono } from 'hono';
 import { load } from 'js-yaml';
@@ -57,18 +57,62 @@ test.each([true, false])(
   },
 );
 
-test('rejects invalid bounds at registration', () => {
-  const plugin = apiVersioning(registry);
+test('shares one static route across apps with independent plugins', async () => {
+  let calls = 0;
+
+  const route = createVersionedRoute(registry)({
+    ...base,
+    since: 2,
+    until: 8,
+    request: { query: z.object({ key: z.string() }) },
+    middleware: async (_c, next) => {
+      calls++;
+
+      return next();
+    },
+  });
+
+  function createApp() {
+    const plugin = apiVersioning(registry);
+    const app = new StandardOpenAPIHono({ plugins: [plugin] });
+    app.openapi(route, c => c.text(c.req.valid('query').key, 200));
+
+    return { app, plugin };
+  }
+
+  for (const { app, plugin } of [createApp(), createApp()]) {
+    for (const version of [1, 2, 5, 8] as const) {
+      const available = version === 2 || version === 5;
+      const before = calls;
+
+      const response = await app.request(available ? '/bootstrap?key=ok' : '/bootstrap', {
+        headers: { 'X-API-Version': String(version) },
+      });
+
+      const doc = plugin.getDocument(app, config, { version });
+
+      expect(response.status).toBe(available ? 200 : 404);
+      expect(calls - before).toBe(available ? 1 : 0);
+      expect(Object.keys(doc.paths ?? {})).toEqual(available ? ['/bootstrap'] : []);
+    }
+  }
+});
+
+test.each([
+  ['standalone', createVersionedRoute(registry)],
+  ['plugin', apiVersioning(registry).route],
+] as const)('%s builder validates bounds at registration', (_, route) => {
+  expect(() => route({ ...base, since: 3 })).not.toThrow();
 
   for (const range of [
     { since: 2, until: 2 },
     { since: 5, until: 1 },
   ] as const) {
-    expect(() => plugin.route({ ...base, ...range })).toThrow(expect.objectContaining({ kind: Failure.configuration }));
+    expect(() => route({ ...base, ...range })).toThrow(expect.objectContaining({ kind: Failure.configuration }));
   }
   // @ts-expect-error Only registered IDs can be bounds.
 
-  expect(() => plugin.route({ ...base, since: 4 })).toThrow(expect.objectContaining({ kind: Failure.configuration }));
+  expect(() => route({ ...base, since: 4 })).toThrow(expect.objectContaining({ kind: Failure.configuration }));
 });
 
 test('filters nested contracts for every publisher including latest aliases', async () => {
