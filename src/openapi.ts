@@ -1,6 +1,7 @@
 import type { OpenAPIPlugin } from '@kamaalio/hono-standard-openapi';
 import { matchedRoutes } from 'hono/route';
 
+import { routes } from './availability.ts';
 import { documents, type Documents } from './documents.ts';
 import { invalid } from './failure.ts';
 import { needsMigration, streamItems } from './items.ts';
@@ -36,7 +37,7 @@ export function apiVersioning<
     /** Exact public request paths that use the default contract without version headers. */
     exclude?: readonly string[];
   },
-): OpenAPIPlugin<E> & Documents<Active<H[number]>['id']> {
+): OpenAPIPlugin<E> & Documents<Active<H[number]>['id']> & { route: ReturnType<typeof routes<H>> } {
   const handlers = new Set<object>();
   const migrations = new WeakMap<object, Set<number>>();
 
@@ -47,6 +48,7 @@ export function apiVersioning<
 
   return {
     ...documents<H>(versions, handlers),
+    route: routes<H>(versions.versions),
     name: 'api-versioning',
     async middleware(c, next) {
       // A later matching document must never exempt an earlier API handler.

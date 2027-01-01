@@ -55,7 +55,7 @@
   },
   "devDependencies": {
     "@kamaal111/kamaal-quality-config": "^0.15.0",
-    "@kamaalio/hono-standard-openapi": "^0.10.0",
+    "@kamaalio/hono-standard-openapi": "^0.11.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "arktype": "^2.1.0",
@@ -73,7 +73,7 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@kamaalio/hono-standard-openapi": "^0.10.0",
+    "@kamaalio/hono-standard-openapi": "^0.11.0",
     "hono": "^5.0.0"
   },
   "peerDependenciesMeta": {
