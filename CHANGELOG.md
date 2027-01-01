@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/kamaal111/api-versioning/compare/0.11.0...0.12.0) (2027-01-01)
+
+
+### Features
+
+* expose a standalone versioned route builder for Hono ([e00f1c9](https://github.com/kamaal111/api-versioning/commit/e00f1c90ddaf18034f6f636c6cab80f62d31aeb8a2334b74753831672743013c)), closes [#39](https://github.com/kamaal111/api-versioning/issues/39)
+
 ## [0.11.0](https://github.com/kamaal111/api-versioning/compare/0.10.0...0.11.0) (2027-01-01)
 
 
