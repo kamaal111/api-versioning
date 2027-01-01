@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/kamaal111/api-versioning/compare/0.10.0...0.11.0) (2027-01-01)
+
+
+### Features
+
+* apply Hono route version ranges to requests and OpenAPI documents ([42d8b12](https://github.com/kamaal111/api-versioning/commit/42d8b12c5304d68ed6a5e0900b5989942b36b397d8cc97378a7a5dbdbe4cf125)), closes [#36](https://github.com/kamaal111/api-versioning/issues/36)
+
 ## [0.10.0](https://github.com/kamaal111/api-versioning/compare/0.9.1...0.10.0) (2026-12-31)
 
 
