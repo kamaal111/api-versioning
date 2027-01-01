@@ -1,6 +1,7 @@
 import type { StandardOpenAPIHono } from '@kamaalio/hono-standard-openapi';
 import type { Env, Handler, Hono } from 'hono';
 
+import { included } from './availability.ts';
 import { invalid } from './failure.ts';
 import type { Active, defineVersions, Version } from './registry.ts';
 
@@ -93,7 +94,13 @@ export function documents<H extends readonly Version[]>(
 
     const version = options?.formatVersion?.(id) ?? String(id);
 
-    return { metadata: { ...config, info: { ...config.info, version } }, generatorOptions: registry.schemaOptions(id) };
+    return {
+      metadata: { ...config, info: { ...config.info, version } },
+      generatorOptions: {
+        ...registry.schemaOptions(id),
+        includeRoute: (route: { metadata?: object | undefined }) => included(route.metadata, id),
+      },
+    };
   }
 
   function getDocument(app: Source, config: Metadata, options?: Options<Id> & { version?: Id }): Document {

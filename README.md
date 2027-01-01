@@ -275,6 +275,30 @@ Group operations for one version with `{ steps: [{ rename: { from: 'name', to: '
 Whole-document migrations require a complete response and are rejected before structured streaming starts.
 Validate cross-record constraints in your producer. A failed record interrupts the stream.
 
+### Route availability
+
+Use `plugin.route()` to apply the same version range to requests and generated documents on one router.
+
+```ts
+const versions = defineVersions({ versions: [{ id: 1 }, { id: 2 }, { id: 3 }] });
+const plugin = apiVersioning(versions);
+const app = new StandardOpenAPIHono({ plugins: [plugin] });
+const responses = { 200: { description: 'OK' } };
+
+app.openapi({ method: 'get', path: '/sync/status', responses }, c => c.text('ready', 200));
+app.openapi(plugin.route({ method: 'get', path: '/sync/bootstrap', since: 2, responses }), c =>
+  c.text('bootstrap', 200),
+);
+
+plugin.doc(app, '/openapi', { openapi: '3.1.1', info: { title: 'Sync' } });
+```
+
+V1 can call `/sync/status`. It receives a 404 for `/sync/bootstrap` before route middleware or validation runs, and `/openapi/v1.json` omits that operation. Adding V3 to the registry keeps bootstrap available in V2 and V3 without changing the route. The latest document includes it too.
+
+Both bounds are optional. `since` includes the given ID and `until` excludes it. For example, `{ since: 2, until: 3 }` exposes bootstrap only in V2. Bounds must be registered IDs and can refer to retired versions. Unknown bounds and empty or reversed ranges throw a configuration error at registration.
+
+Use the parent plugin's helper on mounted child routes too. With `negotiation: false`, the guard uses the active version selected upstream. Header negotiation still runs before route availability.
+
 ### Versioned OpenAPI documents
 
 ```ts
